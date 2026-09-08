@@ -51,6 +51,40 @@ final class ArtHotspotTests: XCTestCase {
         }
     }
 
+    /// Run on a physical iPhone: permission dialogs must not strand camera startup,
+    /// and returning from the home screen must resume the session.
+    func testCameraStartsAndResumesOnDevice() throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("Requires a physical camera")
+        #else
+        let app = XCUIApplication()
+        app.launchEnvironment["DEBUG_ROUTE"] = "align"
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        if app.staticTexts["No camera available."].waitForExistence(timeout: 2) {
+            throw XCTSkip("Requires a physical camera")
+        }
+        let capture = app.buttons["Capture Palm"]
+        let running = NSPredicate(format: "enabled == true")
+        expectation(for: running, evaluatedWith: capture)
+        waitForExpectations(timeout: 15)
+        let initial = XCTAttachment(screenshot: app.screenshot())
+        initial.name = "Live camera with transparent guide"
+        initial.lifetime = .keepAlways
+        add(initial)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        expectation(for: running, evaluatedWith: capture)
+        waitForExpectations(timeout: 15)
+        let resumed = XCTAttachment(screenshot: app.screenshot())
+        resumed.name = "Camera after foreground resume"
+        resumed.lifetime = .keepAlways
+        add(resumed)
+        #endif
+    }
+
     // MARK: - Global navigation
 
     func testNavBarReachesEveryTopLevelScreen() throws {

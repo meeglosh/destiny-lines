@@ -1,5 +1,11 @@
 # HANDOFF — Destiny Lines session state
 
+## September 8 camera hotfix — TestFlight 1.0 (3)
+
+Build 3 uploaded successfully after the owner reported a black preview in build 2. `CameraGuideOverlay` now turns the original artwork brightness into alpha instead of using screen blending over AVFoundation's native layer. The preview has an explicit viewfinder frame. Camera startup no longer stops on `.inactive` (including camera permission prompts), and a foreground restart is preserved if an older startup is still in flight.
+
+Validation: simulator and physical-device builds succeeded; all three image/guide regression tests passed. `testCameraStartsAndResumesOnDevice` passed on the owner's iPhone 17 Pro. Both attached device screenshots were inspected and showed a visible live feed through the guide before and after background/foreground. No photo was captured or submitted by the test. Device screenshots remain local in `/tmp/destiny-camera-device-screens/`, not in git. Xcode reported upload success for version 1.0 (3); Apple processing was pending at upload completion.
+
 ## September 8 TestFlight upload
 
 Version **1.0 (2)** of the carnival restoration uploaded successfully to GAPCO App Store Connect on September 8, 2026. Xcode reported `Upload succeeded` and `EXPORT SUCCEEDED`; Apple processing was pending at upload completion. The archived binary was verified as build 2. Version fields now resolve from the build settings through `project.yml`.

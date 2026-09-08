@@ -25,20 +25,20 @@ struct AlignHandView: View {
         ArtScreen(image: "bg_align", fit: true) { art in
             let hole = art.rect(viewfinder.minX, viewfinder.minY, viewfinder.width, viewfinder.height)
             if camera.isRunning, let session = camera.session {
-                ZStack(alignment: .topLeading) {
-                    CameraPreview(session: session)
-                    // Screen blending reveals the original luminous guide over the feed.
-                    // Its frame is derived from the full artwork, never independently stretched.
-                    Image("bg_align").resizable()
-                        .frame(width: art.frame.width, height: art.frame.height)
-                        .offset(x: -viewfinder.minX * art.frame.width, y: -viewfinder.minY * art.frame.height)
-                        .blendMode(.screen)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-                .frame(width: hole.width, height: hole.height, alignment: .topLeading)
-                .clipped()
-                .offset(x: hole.minX, y: hole.minY)
+                CameraPreview(session: session)
+                    .frame(width: hole.width, height: hole.height)
+                    .overlay(alignment: .topLeading) {
+                        // Produce actual alpha inside SwiftUI. Blend modes cannot reliably
+                        // composite against the separately rendered AVFoundation layer.
+                        CameraGuideOverlay()
+                            .frame(width: art.frame.width, height: art.frame.height)
+                            .offset(x: -viewfinder.minX * art.frame.width,
+                                    y: -viewfinder.minY * art.frame.height)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    .clipped()
+                    .offset(x: hole.minX, y: hole.minY)
             }
             BackButton { dismiss() }.artFrame(ArtChrome.backFrame())
             if camera.isDenied || camera.isUnavailable {
@@ -77,7 +77,7 @@ struct AlignHandView: View {
         .onDisappear { isVisible = false; camera.stop() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, isVisible { Task { await camera.start() } }
-            else { camera.stop() }
+            else if phase == .background { camera.stop() }
         }
         .alert("Couldn’t capture your palm", isPresented: Binding(get: { errorMessage != nil }, set: { _ in errorMessage = nil })) {
             Button("Try Again", role: .cancel) {}
@@ -98,6 +98,15 @@ struct AlignHandView: View {
     }
 }
 
+/// The painted guide has a dark, opaque background. Convert brightness to alpha
+/// before placing it over the native video layer; never blend against that layer.
+struct CameraGuideOverlay: View {
+    var body: some View {
+        Color(red: 1, green: 0.77, blue: 0.40)
+            .mask { Image("bg_align").resizable().luminanceToAlpha() }
+    }
+}
+
 // MARK: - Camera plumbing
 
 @Observable
@@ -107,6 +116,7 @@ final class CameraController: NSObject {
     private(set) var isDenied = false
     private(set) var isUnavailable = false
     private var isStarting = false
+    private var wantsRunning = false
     private var generation = 0
     private let sessionQueue = DispatchQueue(label: "app.destinylines.camera")
     private(set) var session: AVCaptureSession?
@@ -116,11 +126,19 @@ final class CameraController: NSObject {
     private var captureID: Int64?
 
     func start() async {
+        wantsRunning = true
         guard !isRunning, !isStarting else { return }
         isStarting = true
         generation += 1
         let currentGeneration = generation
-        defer { isStarting = false }
+        defer {
+            isStarting = false
+            // A foreground return can arrive while an older start is still awaiting
+            // authorization or the session queue. Do not lose that restart request.
+            if currentGeneration != generation, wantsRunning {
+                Task { await start() }
+            }
+        }
         isDenied = false
         isUnavailable = false
         let status = AVCaptureDevice.authorizationStatus(for: .video)
@@ -171,6 +189,7 @@ final class CameraController: NSObject {
     }
 
     func stop() {
+        wantsRunning = false
         generation += 1
         let session = session
         sessionQueue.async { session?.stopRunning() }
