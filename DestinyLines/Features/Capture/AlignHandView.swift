@@ -61,7 +61,7 @@ struct AlignHandView: View {
             }
             .foregroundStyle(Theme.goldLight)
             .artFrame(art.rect(0.27, 0.785, 0.56, 0.045), alignment: .leading)
-            Text("CONTINUE")
+            Text("CAPTURE PALM")
                 .font(.custom("Baskerville-Bold", size: art.fontSize(0.025)))
                 .foregroundStyle(Theme.goldBevel)
                 .artFrame(art.rect(0.19, 0.87, 0.62, 0.06))

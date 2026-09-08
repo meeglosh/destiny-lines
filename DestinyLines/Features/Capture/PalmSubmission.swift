@@ -48,10 +48,10 @@ final class PalmSubmission {
             state = .idle
             return .analyzing(objectKey: slot.objectKey)
         } catch PipelineError.rateLimited {
-            state = .failed("The spirits need a moment to rest. Try again shortly.")
+            state = .failed("Please wait a moment before starting another reading.")
             return nil
         } catch {
-            state = .failed("The connection to the beyond faltered. Check your network and try again.")
+            state = .failed("Your photo could not be uploaded. Check your connection and try again.")
             return nil
         }
     }

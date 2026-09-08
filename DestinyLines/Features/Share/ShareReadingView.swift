@@ -10,6 +10,8 @@ struct ShareReadingView: View {
 
     @State private var cardImage: UIImage?
     @State private var saveMessage: String?
+    @State private var isSaving = false
+    @State private var saveSucceeded = false
 
     /// The four painted insight rows: icon wells on the left, text to their right.
     ///
@@ -74,17 +76,17 @@ struct ShareReadingView: View {
             }
 
             // SAVE TO PHOTOS plate.
-            plateLabel("SAVE TO PHOTOS", art: art)
+            plateLabel(isSaving ? "SAVING…" : "SAVE TO PHOTOS", art: art)
                 .artFrame(art.rect(0.10, 0.888, 0.80, 0.055))
                 .allowsHitTesting(false)
 
             ArtHotspot(rect: art.rect(0.08, 0.878, 0.84, 0.072),
-                       label: "Save to Photos", enabled: cardImage != nil) {
+                       label: "Save to Photos", enabled: cardImage != nil && !isSaving) {
                 Task { await saveToPhotos() }
             }
         }
         .task { renderCard() }
-        .alert("Saved", isPresented: Binding(get: { saveMessage != nil }, set: { _ in saveMessage = nil })) {
+        .alert(saveSucceeded ? "Saved to Photos" : "Couldn’t Save", isPresented: Binding(get: { saveMessage != nil }, set: { _ in saveMessage = nil })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(saveMessage ?? "")
@@ -117,7 +119,10 @@ struct ShareReadingView: View {
     }
 
     private func saveToPhotos() async {
-        guard let cardImage else { return }
+        guard let cardImage, !isSaving else { return }
+        isSaving = true
+        saveSucceeded = false
+        defer { isSaving = false }
         // Add-only access; never full library (§10).
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
@@ -128,6 +133,7 @@ struct ShareReadingView: View {
             try await PHPhotoLibrary.shared().performChanges {
                 PHAssetChangeRequest.creationRequestForAsset(from: cardImage)
             }
+            saveSucceeded = true
             saveMessage = "Your reading card is in your photo library."
         } catch {
             saveMessage = "The card could not be saved. Try again."

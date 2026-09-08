@@ -25,6 +25,7 @@ final class AppState {
 
     enum Route: Hashable {
         case capture
+        case photoLibrary
         case align(source: CaptureSource)
         case analyzing(objectKey: String)
         case rejection(RejectionReason)

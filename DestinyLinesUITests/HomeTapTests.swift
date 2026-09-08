@@ -152,6 +152,27 @@ final class ArtHotspotTests: XCTestCase {
         XCTAssertTrue(app.buttons["Back"].isHittable)
     }
 
+    func testCaptureCameraIsDirectAndPrivacyIsReachable() throws {
+        let app = launch("capture")
+        button(containing: "TAKE PHOTO", in: app).tap()
+        XCTAssertTrue(app.buttons["Capture Palm"].waitForExistence(timeout: 5))
+        app.buttons["Back"].tap()
+        app.swipeUp()
+        button(containing: "Your photo & privacy", in: app).tap()
+        XCTAssertTrue(element(containing: "deleted immediately", in: app).waitForExistence(timeout: 5))
+    }
+
+    func testRejectedPhotoOpensLibraryDirectly() throws {
+        let app = launch("rejection")
+        button(containing: "CHOOSE FROM PHOTOS", in: app).tap()
+        // PhotosPicker presents the system library immediately, without another
+        // source-selection tap. A cancel returns to a usable capture screen.
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 8))
+        cancel.tap()
+        XCTAssertTrue(button(containing: "TAKE PHOTO", in: app).waitForExistence(timeout: 5))
+    }
+
     func testReadingTabsSwitch() throws {
         let app = launch("reading")
         assertControlsAreSane(app)
@@ -163,6 +184,15 @@ final class ArtHotspotTests: XCTestCase {
         app.buttons["LINES"].tap()
         XCTAssertTrue(element(containing: "sweeps wide around the mount", in: app).waitForExistence(timeout: 5),
                       "LINES did not show line bodies")
+    }
+
+    func testInsightsOpensItsSourceReading() throws {
+        let app = launch("history")
+        app.buttons["Insights"].tap()
+        let sourceReading = app.buttons["View Your Reading"]
+        XCTAssertTrue(sourceReading.waitForExistence(timeout: 5))
+        sourceReading.tap()
+        XCTAssertTrue(app.buttons["OVERVIEW"].waitForExistence(timeout: 5))
     }
 
     func testHistoryRowOpensReading() throws {

@@ -1,5 +1,11 @@
 # HANDOFF — Destiny Lines session state
 
+## September 8 component-library UX pass
+
+Source changes after TestFlight build 3 reuse the original exported component library. Capture is now camera-first with readable tips and a privacy link. `CarnivalPage`/`CarnivalSection` provide shared scrollable structure for Capture, Settings, and Insights. Settings has grouped actions and duplicate-request protection; Insights links to its source reading and offers an empty-state CTA. Rejection → Photos opens the picker directly. Shared rows adapt at accessibility sizes, Back uses 44-point targets, and nav honors Reduce Motion. Sharing now distinguishes saving, success, and failure. History includes reading times. See `REDESIGN.md` and `screenshots/component-ux/`.
+
+This UX pass has not been uploaded to TestFlight; build 3 remains the uploaded camera hotfix. Camera session, mask, and crop behavior are unchanged apart from a clearer capture button label. The standard UI suite passed (11 UI tests plus 3 image/guide tests; physical-camera test skipped on simulator). Final large-text refinements were compiled and visually inspected. The additional Insights-to-source-reading navigation test also passed.
+
 ## September 8 camera hotfix — TestFlight 1.0 (3)
 
 Build 3 uploaded successfully after the owner reported a black preview in build 2. `CameraGuideOverlay` now turns the original artwork brightness into alpha instead of using screen blending over AVFoundation's native layer. The preview has an explicit viewfinder frame. Camera startup no longer stops on `.inactive` (including camera permission prompts), and a foreground restart is preserved if an older startup is still in flight.

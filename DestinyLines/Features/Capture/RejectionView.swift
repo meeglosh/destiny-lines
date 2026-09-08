@@ -46,7 +46,7 @@ struct RejectionView: View {
                 ArtRow(icon: "photo.on.rectangle", title: "CHOOSE FROM PHOTOS",
                        subtitle: "Upload from your library") {
                     appState.popToRoot()
-                    appState.navigate(.capture)
+                    appState.navigate(.photoLibrary)
                 }
                 ArtRow(icon: "camera.fill", title: "TAKE PHOTO", subtitle: "Use your camera") {
                     appState.popToRoot()

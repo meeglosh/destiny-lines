@@ -41,7 +41,7 @@ enum ArtButtonStyle {
         switch self {
         case .ornate: return 0.74
         case .primary: return 0.76
-        case .primaryAlt: return 0.80
+        case .primaryAlt: return 0.70
         case .secondary: return 0.80
         }
     }
@@ -76,6 +76,7 @@ struct ArtButton: View {
         .buttonStyle(ArtPressStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.5)
+        .frame(minHeight: 44)
         .accessibilityLabel(title.capitalized)
     }
 }
@@ -90,59 +91,85 @@ struct ArtRow: View {
     var subtitle: String?
     var enabled = true
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Button(action: action) {
-            Image("btn_tertiary")
-                .resizable()
-                .scaledToFit()
-                .overlay(
-                    GeometryReader { proxy in
-                        let h = proxy.size.height
-                        HStack(spacing: 0) {
-                            // The well's ring is pixel-measured at center (10.8%, 47%) of
-                            // the plate, not the geometric center of this 17.5%-wide band
-                            // (8.75%), so the icon needs a small nudge to sit inside it.
-                            Image(systemName: icon)
-                                .font(.system(size: h * 0.34, weight: .medium))
-                                .foregroundStyle(Theme.goldBevel)
-                                .frame(width: proxy.size.width * 0.175)
-                                .offset(x: proxy.size.width * 0.0205, y: -h * 0.03)
+            if dynamicTypeSize.isAccessibilitySize {
+                accessibleLabel
+            } else {
+                Image("btn_tertiary")
+                    .resizable()
+                    .scaledToFit()
+                    .overlay(
+                        GeometryReader { proxy in
+                            let h = proxy.size.height
+                            HStack(spacing: 0) {
+                                // The well's ring is pixel-measured at center (10.8%, 47%) of
+                                // the plate, not the geometric center of this 17.5%-wide band
+                                // (8.75%), so the icon needs a small nudge to sit inside it.
+                                Image(systemName: icon)
+                                    .font(.system(size: h * 0.34, weight: .medium))
+                                    .foregroundStyle(Theme.goldBevel)
+                                    .frame(width: proxy.size.width * 0.175)
+                                    .offset(x: proxy.size.width * 0.0205, y: -h * 0.03)
 
-                            VStack(alignment: .leading, spacing: h * 0.04) {
-                                Text(title)
-                                    .font(.custom("Baskerville-Bold", size: h * 0.235))
-                                    .foregroundStyle(Theme.gold)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.6)
-                                if let subtitle {
-                                    Text(subtitle)
-                                        .font(.custom("AlegreyaSans-Regular", size: h * 0.175))
-                                        .foregroundStyle(Theme.goldLight.opacity(0.85))
+                                VStack(alignment: .leading, spacing: h * 0.04) {
+                                    Text(title)
+                                        .font(.custom("Baskerville-Bold", size: max(15, h * 0.235)))
+                                        .foregroundStyle(Theme.gold)
                                         .lineLimit(1)
-                                        .minimumScaleFactor(0.6)
+                                        .minimumScaleFactor(0.8)
+                                    if let subtitle {
+                                        Text(subtitle)
+                                            .font(.custom("AlegreyaSans-Regular", size: max(13, h * 0.175)))
+                                            .foregroundStyle(Theme.goldLight.opacity(0.85))
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.8)
+                                    }
                                 }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            // The well's right edge sits at ~20.6% of the plate; clear it
-                            // before the label starts.
-                            .padding(.leading, proxy.size.width * 0.04)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                // The well's right edge sits at ~20.6% of the plate; clear it
+                                // before the label starts.
+                                .padding(.leading, proxy.size.width * 0.04)
 
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: h * 0.20, weight: .semibold))
-                                .foregroundStyle(Theme.gold.opacity(0.9))
-                                .frame(width: proxy.size.width * 0.10)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: h * 0.20, weight: .semibold))
+                                    .foregroundStyle(Theme.gold.opacity(0.9))
+                                    .frame(width: proxy.size.width * 0.10)
+                            }
+                            .padding(.trailing, proxy.size.width * 0.02)
+                            .frame(width: proxy.size.width, height: h)
                         }
-                        .padding(.trailing, proxy.size.width * 0.02)
-                        .frame(width: proxy.size.width, height: h)
-                    }
-                )
+                    )
+            }
         }
         .buttonStyle(ArtPressStyle())
         .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.5)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(subtitle.map { "\(title). \($0)" } ?? title)
     }
+
+    private var accessibleLabel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                IconMedallion(systemName: icon, diameter: 36)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.gold)
+            }
+            Text(title.capitalized).font(Typography.bodyStrong).foregroundStyle(Theme.gold)
+            if let subtitle {
+                Text(subtitle).font(Typography.caption).foregroundStyle(Theme.goldLight)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Theme.background, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.gold.opacity(0.6)))
+    }
+
 }
 
 // MARK: - History row
@@ -264,6 +291,7 @@ enum MainTab: Hashable, CaseIterable {
 /// glyph/label content stays inside `contentHeight` — the zone above the safe-area line
 /// — so nothing sits in the dead space under it.
 struct ArtNavBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selection: MainTab
 
     /// Height of the bar's interactive content zone, measured from the hairline down to
@@ -307,7 +335,7 @@ struct ArtNavBar: View {
                         x: itemWidth * (CGFloat(selectedIndex) - CGFloat(items.count - 1) / 2),
                         y: topInset
                     )
-                    .animation(.spring(response: 0.34, dampingFraction: 0.78), value: selectedIndex)
+                    .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78), value: selectedIndex)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
 

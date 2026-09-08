@@ -7,7 +7,7 @@ The current branch follows the original references in `img/`: illuminated carniv
 - Restored original artwork across home, capture, camera alignment, readings, history, sharing, subscriptions, settings, launch, analysis, and rejection.
 - Added a complete-art fit mode for fixed screens so the decorative frame and controls stay inside the available safe area. The illustrated navigation bar reserves its own layout space.
 - Replaced the distressed live lettering with Baskerville Bold, closer to the serif lettering in the references. Reinstated missing Capture and Your Reading headings and aligned controls with their existing painted wells.
-- Camera preview occupies the measured interior of the original viewfinder (raw x108, y496, width648, height842 on the 863×1822 asset). The original luminous guide is blended over the feed in the same coordinate space. The photo crop uses that same aspect ratio. The old crop extended into the banner and stopped short of the wrist.
+- Camera preview occupies the measured interior of the original viewfinder (raw x108, y496, width648, height842 on the 863×1822 asset). The original luminous guide uses a brightness-to-alpha mask over the feed in the same coordinate space. The photo crop uses that same aspect ratio. The old crop extended into the banner and stopped short of the wrist.
 - Retained camera lifecycle serialization, duplicate capture protection, stale callback rejection, explicit error/retry handling, and permission recovery.
 - Retained off-main-thread audio initialization and muted-by-default ambience for new installs.
 - Insights still uses the latest saved reading. Prices still come from StoreKit; unavailable plans cannot be purchased. No hard-coded trial or savings promises.
@@ -17,6 +17,21 @@ The current branch follows the original references in `img/`: illuminated carniv
 
 The restored build compiled successfully and the first regression pass passed all 10 UI tests plus available unit/crop tests. The nine navigation/layout tests passed again after the reference refinements, followed by a passing three-test check of the final Capture, History navigation, and Share controls. Screenshots in `screenshots/carnival/` replace `screenshots/redesign/` as current visual references; the latter are historical.
 
-Purchase tests remain unavailable on this StoreKit toolchain. Live camera registration must be checked on a physical iPhone; simulator screenshots cover the layout and denied-permission state, not live sensor output. Fixed painted layouts do not yet provide the journal design's complete large-text adaptation.
+Purchase tests remain unavailable on this StoreKit toolchain. Build 3 camera startup and foreground recovery passed on the owner’s iPhone 17 Pro; both live-feed screenshots were inspected. Fixed painted layouts do not yet provide the journal design's complete large-text adaptation.
 
 Before public release, verify App Store Connect subscriptions and server entitlement, complete labeled-photo threshold calibration, review the beta free-reading ceiling (20 versus intended public value 1), verify the deployed pipeline and photo deletion, and run a full VoiceOver/device pass. See the older account notes in `HANDOFF.md` for TestFlight upload requirements.
+
+
+## Component-library UX pass (September 8)
+
+This pass reuses the existing `btn_primary`, `btn_tertiary`, `bg_frame`, and navigation assets exported from `img/edits/Components`. It keeps the carnival home, reading, camera, and share compositions.
+
+- Capture is composed from component plates with the camera first, the photo library second, visible photo tips, and a direct privacy explanation link. Loading blocks duplicate actions and covers the whole screen.
+- The new `CarnivalPage` and `CarnivalSection` standardize headers, dividers, content margins, and scrolling. Settings and Insights use these alongside Capture.
+- Settings separates subscriptions, privacy/support, and account actions; restore/delete requests cannot be repeated while running. Version/build information helps beta feedback.
+- Shared row labels have a readable minimum size; accessibility text switches to a full-width wrapping card. Back controls have 44-point targets. Navigation respects Reduce Motion.
+- Rejected-photo library actions open PhotosPicker directly. Canceling leaves a usable Capture screen. Insights gives empty users a first-reading action and returning users a link to the source reading. History includes times to distinguish readings on the same day.
+- The camera action says “Capture Palm.” Empty-history Home offers privacy help instead of a share icon that unexpectedly starts Capture. Share saving has a pending state and accurate success/failure alert titles.
+- Photo-upload errors explain the next action in plain language.
+
+This is a source/UI update after TestFlight build 3; it has not been uploaded as a new TestFlight build. Current UX previews live in `screenshots/component-ux/`. It is not a claim of complete accessibility or purchase-flow certification.

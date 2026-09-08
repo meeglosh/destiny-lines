@@ -27,14 +27,14 @@ struct HomeView: View {
 
             // Share in the matching well, top right.
             WellButton(
-                systemName: "square.and.arrow.up",
-                label: "Share your reading",
+                systemName: readingStore.readings.isEmpty ? "questionmark" : "square.and.arrow.up",
+                label: readingStore.readings.isEmpty ? "How your photo is handled" : "Share your reading",
                 size: art.fontSize(0.026)
             ) {
                 if let latest = readingStore.readings.first {
                     appState.navigate(.share(latest))
                 } else {
-                    appState.navigate(.capture)
+                    appState.navigate(.privacyExplainer)
                 }
             }
             .artFrame(art.rect(0.8405, 0.0645, 0.110, 0.064))
@@ -75,25 +75,35 @@ struct HomeView: View {
 /// INSIGHTS tab — no comp exists, so it's composed on the reusable ornate frame.
 struct InsightsView: View {
     @Environment(ReadingStore.self) private var readingStore
+    @Environment(AppState.self) private var appState
+
     var body: some View {
-        ArtScreen(image: "bg_frame", fit: true) { art in
-            Text("YOUR INSIGHTS")
-                .font(Typography.title).foregroundStyle(Theme.goldBevel)
-                .artFrame(art.rect(0.17, 0.11, 0.66, 0.07))
-            ScrollView {
-                VStack(spacing: 18) {
-                    IconMedallion(systemName: "sparkles", diameter: 72)
-                    if let latest = readingStore.readings.first {
-                        ForEach(latest.content.keyInsights, id: \.self) { insight in
-                            ReadingCard { Text(insight).font(Typography.bodyText).foregroundStyle(Theme.goldLight) }
+        CarnivalPage(title: "YOUR INSIGHTS", subtitle: "A moment to reflect") {
+            if let latest = readingStore.readings.first {
+                Text("From your reading on \(latest.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                    .font(Typography.caption).foregroundStyle(Theme.goldLight)
+                ForEach(Array(latest.content.keyInsights.enumerated()), id: \.offset) { index, insight in
+                    ReadingCard {
+                        HStack(alignment: .top, spacing: 12) {
+                            Text(String(format: "%02d", index + 1)).font(Typography.heading).monospacedDigit().foregroundStyle(Theme.gold)
+                                .frame(minWidth: 28, alignment: .leading)
+                            Text(insight).font(Typography.bodyText).foregroundStyle(Theme.goldLight)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                    } else {
-                        Text("Your story starts with a reading.").font(Typography.heading)
-                        Text("Your personal insights will appear here after your first reading.").font(Typography.bodyText)
                     }
-                }.foregroundStyle(Theme.goldLight).padding(.vertical, 12)
+                }
+                ArtButton(style: .primaryAlt, title: "VIEW YOUR READING") {
+                    appState.navigate(.reading(latest))
+                }
+            } else {
+                IconMedallion(systemName: "sparkles", diameter: 80).padding(.top, 24)
+                Text("Your story starts with a reading.")
+                    .font(Typography.heading).foregroundStyle(Theme.gold)
+                Text("Discover the themes in your palm. Your personal insights will be collected here, ready to revisit.")
+                    .font(Typography.bodyText).foregroundStyle(Theme.goldLight)
+                    .multilineTextAlignment(.center)
+                ArtButton(style: .primary, title: "NEW READING") { appState.tab = .read }
             }
-            .artFrame(art.rect(0.12, 0.22, 0.76, 0.64))
         }
     }
 }

@@ -18,7 +18,7 @@ struct HistoryView: View {
                                 title: reading.createdAt
                                     .formatted(date: .abbreviated, time: .omitted)
                                     .uppercased(),
-                                subtitle: reading.tier == .premium ? "In-Depth Reading" : "Overview"
+                                subtitle: "\(reading.tier == .premium ? "In-Depth Reading" : "Overview") · \(reading.createdAt.formatted(date: .omitted, time: .shortened))"
                             ) {
                                 appState.navigate(.reading(reading))
                             }

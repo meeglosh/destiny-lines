@@ -10,61 +10,47 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
 
     @State private var isRestoring = false
+    @State private var isDeleting = false
     @State private var restoreMessage: String?
     @State private var confirmDelete = false
     @State private var deleteFailed = false
 
     var body: some View {
-        ArtScreen(image: "bg_frame", fit: true) { art in
-            VStack(spacing: art.frame.height * 0.004) {
-                Text("SETTINGS")
-                    .font(.custom("Baskerville-Bold", size: art.fontSize(0.030)))
-                    .foregroundStyle(Theme.goldBevel)
-                    .shadow(color: Theme.glow.opacity(0.35), radius: 8)
-                OrnamentDivider()
-                    .frame(width: art.frame.width * 0.5)
-            }
-            .artFrame(art.rect(0.15, 0.085, 0.70, 0.06))
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: art.frame.height * 0.012) {
-                    ArtRow(icon: "arrow.clockwise", title: "RESTORE PURCHASES",
-                           subtitle: isRestoring ? "Restoring..." : "Recover a subscription") {
-                        Task { await restore() }
-                    }
-                    ArtRow(icon: "crown.fill", title: "MANAGE SUBSCRIPTION",
-                           subtitle: "Change or cancel your plan") {
-                        openURL(URL(string: "https://apps.apple.com/account/subscriptions")!)
-                    }
-                    // §6.1 — the dedicated privacy row.
-                    ArtRow(icon: "lock.shield.fill", title: "YOUR PRIVACY",
-                           subtitle: "How we handle your photo") {
-                        appState.navigate(.privacyExplainer)
-                    }
-                    ArtRow(icon: "doc.text.fill", title: "PRIVACY POLICY", subtitle: "The full policy") {
-                        openURL(URL(string: "https://destinylines.app/privacy")!)
-                    }
-                    ArtRow(icon: "doc.plaintext.fill", title: "TERMS OF USE", subtitle: "The rules of the road") {
-                        openURL(URL(string: "https://destinylines.app/terms")!)
-                    }
-                    ArtRow(icon: "envelope.fill", title: "CONTACT", subtitle: "Reach the keepers of the booth") {
-                        openURL(URL(string: "mailto:support@destinylines.app")!)
-                    }
-                    ArtRow(icon: "trash.fill", title: "DELETE ACCOUNT", subtitle: "Remove your data for good") {
-                        confirmDelete = true
-                    }
-
-                    // Required disclaimer placement (§9).
-                    Text("Destiny Lines is for entertainment purposes only. Readings are not medical, psychological, financial, or legal advice.")
-                        .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0108)))
-                        .foregroundStyle(Theme.goldLight.opacity(0.6))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, art.frame.height * 0.012)
-                        .padding(.horizontal, 12)
+        CarnivalPage(title: "SETTINGS", subtitle: "Make yourself at home") {
+            CarnivalSection(title: "Your subscription") {
+                ArtRow(icon: "arrow.clockwise", title: "RESTORE PURCHASES",
+                       subtitle: isRestoring ? "Restoring…" : "Recover a subscription", enabled: !isRestoring) {
+                    Task { await restore() }
                 }
-                .padding(.vertical, art.frame.height * 0.008)
+                ArtRow(icon: "crown.fill", title: "MANAGE PLAN", subtitle: "Change or cancel your subscription") {
+                    openURL(URL(string: "https://apps.apple.com/account/subscriptions")!)
+                }
             }
-            .artFrame(art.rect(0.10, 0.165, 0.80, 0.645))
+            CarnivalSection(title: "Privacy & support") {
+                ArtRow(icon: "lock.shield.fill", title: "YOUR PRIVACY", subtitle: "How we handle your photo") {
+                    appState.navigate(.privacyExplainer)
+                }
+                ArtRow(icon: "doc.text.fill", title: "PRIVACY POLICY", subtitle: "Read the full policy") {
+                    openURL(URL(string: "https://destinylines.app/privacy")!)
+                }
+                ArtRow(icon: "doc.plaintext.fill", title: "TERMS OF USE", subtitle: "Read the terms") {
+                    openURL(URL(string: "https://destinylines.app/terms")!)
+                }
+                ArtRow(icon: "envelope.fill", title: "CONTACT US", subtitle: "Questions or feedback") {
+                    openURL(URL(string: "mailto:support@destinylines.app")!)
+                }
+            }
+            CarnivalSection(title: "Your account") {
+                ArtRow(icon: "trash.fill", title: "DELETE ACCOUNT",
+                       subtitle: isDeleting ? "Deleting…" : "Permanently remove your data", enabled: !isDeleting) {
+                    confirmDelete = true
+                }
+            }
+            Text("Destiny Lines is for entertainment purposes only. Readings are not medical, psychological, financial, or legal advice.")
+                .font(Typography.fine).foregroundStyle(Theme.goldLight)
+                .multilineTextAlignment(.center)
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
+                .font(Typography.fine).foregroundStyle(Theme.gold)
         }
         .alert("Restore Purchases", isPresented: Binding(get: { restoreMessage != nil }, set: { _ in restoreMessage = nil })) {
             Button("OK", role: .cancel) {}
@@ -85,6 +71,7 @@ struct SettingsView: View {
     }
 
     private func restore() async {
+        guard !isRestoring else { return }
         isRestoring = true
         defer { isRestoring = false }
         await store.restore()
@@ -94,6 +81,9 @@ struct SettingsView: View {
     }
 
     private func deleteAccount() async {
+        guard !isDeleting else { return }
+        isDeleting = true
+        defer { isDeleting = false }
         do {
             try await SupabaseService.shared.deleteAccount()
             readingStore.removeAll()

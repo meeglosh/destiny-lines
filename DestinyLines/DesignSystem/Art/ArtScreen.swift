@@ -73,7 +73,7 @@ struct ArtInsets {
 /// box `ArtScreen` renders into (top-left is `.zero`), not to artwork fractions.
 enum ArtChrome {
     static let backCenter = CGPoint(x: 42, y: 40)
-    static let controlSize: CGFloat = 40
+    static let controlSize: CGFloat = 44
 
     static func backFrame(size: CGFloat = controlSize) -> CGRect {
         CGRect(x: backCenter.x - size / 2, y: backCenter.y - size / 2, width: size, height: size)

@@ -120,6 +120,7 @@ struct RootView: View {
     private func destination(for route: AppState.Route) -> some View {
         switch route {
         case .capture:            CaptureView()
+        case .photoLibrary:       CaptureView(opensLibraryOnAppear: true)
         case .align(let source):  AlignHandView(source: source)
         case .analyzing(let key): AnalyzingView(objectKey: key)
         case .rejection(let r):   RejectionView(reason: r)

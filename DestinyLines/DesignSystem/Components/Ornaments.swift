@@ -106,7 +106,7 @@ struct WellButton: View {
 /// that well instead — otherwise the two circles show up stacked and mismatched.
 struct BackButton: View {
     var showsBackground = true
-    var size: CGFloat = 40
+    var size: CGFloat = 44
     var iconSize: CGFloat = 16
     let action: () -> Void
 
