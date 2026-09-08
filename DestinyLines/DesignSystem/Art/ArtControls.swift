@@ -61,7 +61,7 @@ struct ArtButton: View {
                 .overlay(
                     GeometryReader { proxy in
                         Text(title)
-                            .font(.custom("Rye-Regular", size: proxy.size.height * style.textScale))
+                            .font(.custom("Baskerville-Bold", size: proxy.size.height * style.textScale))
                             .kerning(1.2)
                             .foregroundStyle(Theme.goldBevel)
                             .lineLimit(1)
@@ -111,7 +111,7 @@ struct ArtRow: View {
 
                             VStack(alignment: .leading, spacing: h * 0.04) {
                                 Text(title)
-                                    .font(.custom("Rye-Regular", size: h * 0.235))
+                                    .font(.custom("Baskerville-Bold", size: h * 0.235))
                                     .foregroundStyle(Theme.gold)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.6)
@@ -167,7 +167,7 @@ struct ArtHistoryRow: View {
                         let h = proxy.size.height
                         VStack(alignment: .leading, spacing: h * 0.04) {
                             Text(title)
-                                .font(.custom("Rye-Regular", size: h * 0.235))
+                                .font(.custom("Baskerville-Bold", size: h * 0.235))
                                 .foregroundStyle(Theme.gold)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
@@ -218,7 +218,7 @@ struct ArtSelector<Tab: Hashable>: View {
                                 HStack(spacing: h * 0.10) {
                                     if isSelected { Sparkle(size: h * 0.16) }
                                     Text(entry.label)
-                                        .font(.custom("Rye-Regular", size: h * 0.26))
+                                        .font(.custom("Baskerville-Bold", size: h * 0.26))
                                         .kerning(0.6)
                                         .foregroundStyle(isSelected ? Theme.goldLight : Theme.gold.opacity(0.72))
                                         .lineLimit(1)

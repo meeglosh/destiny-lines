@@ -148,32 +148,9 @@ struct MainShell: View {
                 }
             }
 
-            HStack(spacing: 0) {
-                navItem(.home, "Home", "house")
-                navItem(.read, "Read", "hand.raised")
-                navItem(.history, "History", "book.closed")
-                navItem(.insights, "Insights", "sparkles")
-                navItem(.settings, "Settings", "slider.horizontal.3")
-            }
-            .padding(.top, 12)
-            .padding(.bottom, 6)
-            .background(Theme.background)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.gold.opacity(0.18)).frame(height: 1) }
+            ArtNavBar(selection: $appState.tab)
         }
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
-    private func navItem(_ tab: MainTab, _ title: String, _ icon: String) -> some View {
-        Button { appState.tab = tab } label: {
-            VStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 20, weight: .regular))
-                Text(title).font(Typography.fine)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .foregroundStyle(appState.tab == tab ? Theme.gold : Theme.goldLight.opacity(0.45))
-        }
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(appState.tab == tab ? .isSelected : [])
-    }
-
 }

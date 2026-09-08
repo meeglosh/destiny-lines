@@ -1,31 +1,22 @@
-# Destiny Lines — journal redesign
+# Destiny Lines — carnival restoration
 
-Branch: `codex/product-redesign`
+The current branch follows the original references in `img/`: illuminated carnival arches, red curtains, engraved gold, parchment banners, illustrated palm medallions, and ornate buttons. The calmer journal direction was superseded at the owner's request.
 
-## Product direction
+## Current changes
 
-A calm palm-reading journal: dark green, warm parchment, restrained gold, serif headings, humanist body type, and a native celestial palm seal. Artwork is decoration; layout and interaction belong to SwiftUI. No new dependencies.
+- Restored original artwork across home, capture, camera alignment, readings, history, sharing, subscriptions, settings, launch, analysis, and rejection.
+- Added a complete-art fit mode for fixed screens so the decorative frame and controls stay inside the available safe area. The illustrated navigation bar reserves its own layout space.
+- Replaced the distressed live lettering with Baskerville Bold, closer to the serif lettering in the references. Reinstated missing Capture and Your Reading headings and aligned controls with their existing painted wells.
+- Camera preview occupies the measured interior of the original viewfinder (raw x108, y496, width648, height842 on the 863×1822 asset). The original luminous guide is blended over the feed in the same coordinate space. The photo crop uses that same aspect ratio. The old crop extended into the banner and stopped short of the wrist.
+- Retained camera lifecycle serialization, duplicate capture protection, stale callback rejection, explicit error/retry handling, and permission recovery.
+- Retained off-main-thread audio initialization and muted-by-default ambience for new installs.
+- Insights still uses the latest saved reading. Prices still come from StoreKit; unavailable plans cannot be purchased. No hard-coded trial or savings promises.
+- Restored the analyzing video without making completion depend on the video ending.
 
-## Changes
+## Verification and limits
 
-- Replaced fixed-coordinate painted screens across home, capture, camera, readings, history, insights, settings/privacy, subscriptions, sharing, launch, analysis, and rejection.
-- Content grows and scrolls with Dynamic Type; the reading selector switches to a vertical layout when necessary. Navigation reserves its own space. Controls have distinct accessibility labels and minimum target sizes.
-- Camera uses one 3:4 viewfinder/crop ratio, matching portrait orientation for the still and preview. Capture stays above the bottom safe area. Startup waits for the session, operations are serialized, duplicate capture is blocked, stale callbacks are ignored, and failures can be retried.
-- Optional audio defaults to off for new installations. Audio initialization runs on a dedicated queue: sampling the previous implementation proved `AVAudioPlayer.prepareToPlay` was blocking the UI during simulator launch.
-- Insights now displays the latest saved reading. Shared cards use the actual summary and insights, with the same rendered image used for preview and export.
-- Subscription prices come only from StoreKit. Missing products produce a retry state and disabled purchase action. Removed invented fallback prices, savings, and unconditional trial claims. Legal links and renewal disclosure are visible in the subscription screen.
-- Analysis no longer waits for a ten-second decorative video before returning a result.
+The restored build compiled successfully and the first regression pass passed all 10 UI tests plus available unit/crop tests. The nine navigation/layout tests passed again after the reference refinements, followed by a passing three-test check of the final Capture, History navigation, and Share controls. Screenshots in `screenshots/carnival/` replace `screenshots/redesign/` as current visual references; the latter are historical.
 
-## Verification
+Purchase tests remain unavailable on this StoreKit toolchain. Live camera registration must be checked on a physical iPhone; simulator screenshots cover the layout and denied-permission state, not live sensor output. Fixed painted layouts do not yet provide the journal design's complete large-text adaptation.
 
-Build and UI tests use the iPhone 17 Pro / iOS 26.4 simulator. Screenshots in `screenshots/redesign/` were reviewed on iPhone 17e, including an accessibility text size. Crop tests cover a centered portrait crop and an orientation-tagged source. The full regression run passed all non-purchase tests except a modal-overlap assertion that included hidden controls; after correcting that assertion, the focused paywall rerun passed. Existing StoreKit tests remain explicitly skipped where this toolchain cannot supply products; those are not purchase validation.
-
-## Before release
-
-1. On an actual iPhone, compare visible preview edges with the submitted photo crop; test left and right hands, camera permission denial/recovery, background/foreground, rapid capture taps, and interrupted uploads.
-2. Create/verify App Store Connect subscription products and test purchase, cancellation, renewal, restoration, and server entitlement in sandbox.
-3. Complete the labeled-photo threshold calibration and review the beta free-reading ceiling in the backend (currently 20; intended public value 1).
-4. Validate the deployed backend end to end and photo deletion. This redesign does not certify those external services.
-5. Run a full VoiceOver pass, refresh store screenshots/icon as needed, then distribute a hardware-tested build through TestFlight. The existing handoff records an App Store Connect issuer-ID requirement for upload.
-
-Legacy raster art remains bundled for now; active screens no longer depend on its pixel-coordinate calibration.
+Before public release, verify App Store Connect subscriptions and server entitlement, complete labeled-photo threshold calibration, review the beta free-reading ceiling (20 versus intended public value 1), verify the deployed pipeline and photo deletion, and run a full VoiceOver/device pass. See the older account notes in `HANDOFF.md` for TestFlight upload requirements.

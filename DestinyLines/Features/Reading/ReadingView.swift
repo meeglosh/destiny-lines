@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// A readable, content-sized journal with an overview, timeline, and line details.
+/// Reading over the painted reading background. Overview lays live titles over the four
+/// painted line medallions; In-Depth and Lines are variable-length, so they scroll their
+/// own content over the reusable ornate frame.
 struct ReadingView: View {
     let reading: Reading
 
@@ -13,57 +15,177 @@ struct ReadingView: View {
 
     private var isFree: Bool { reading.tier == .free }
 
+    /// Vertical origins of the four painted line plates.
+    private let plateY: [CGFloat] = [0.268, 0.408, 0.543, 0.688]
+
     var body: some View {
-        JournalScreen {
-            HStack {
-                JournalBack()
-                Spacer()
-                Button { appState.navigate(.share(reading)) } label: {
-                    Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
-                }.accessibilityLabel("Share this reading")
-            }
-            JournalHeader(eyebrow: reading.createdAt.formatted(date: .abbreviated, time: .omitted), title: "Written in your hands.", subtitle: reading.content.summary)
-            ViewThatFits(in: .horizontal) {
-                HStack { tabs }
-                VStack { tabs }
-            }
+        Group {
             switch tab {
-            case .overview:
-                ForEach(reading.content.lines.ordered, id: \.kind) { entry in
-                    JournalRow(icon: entry.kind.icon, title: entry.line.title, subtitle: entry.line.subtitle) { detailLine = entry.kind }
-                }
-                JournalButton(title: "View Full Reading", icon: "sparkles") {
-                    if isFree { appState.showPaywall = true } else { tab = .inDepth }
-                }
-            case .inDepth: inDepthContent
-            case .lines: linesContent
+            case .overview: overviewScreen
+            case .inDepth:  scrollingScreen { inDepthContent }
+            case .lines:    scrollingScreen { linesContent }
             }
-            Text("For entertainment purposes only.").font(Typography.caption).foregroundStyle(Theme.goldLight.opacity(0.55))
         }
         .sheet(item: $detailLine) { kind in
             LineDetailSheet(kind: kind, line: line(for: kind), isFree: isFree) {
-                detailLine = nil
                 appState.showPaywall = true
             }
         }
     }
 
-    private var tabs: some View {
-        Group {
-            tabButton(.overview, "OVERVIEW")
-            tabButton(.inDepth, "IN-DEPTH")
-            tabButton(.lines, "LINES")
+    // MARK: - Overview (live text over the painted plates)
+
+    private var overviewScreen: some View {
+        // Scrollable: the painted plate stack (four line rows, VIEW FULL READING, and
+        // the required §9 disclaimer footer) runs taller than the box on most devices,
+        // so VIEW FULL READING was half-cropped and the footer was unreachable.
+        ArtScreen(image: "bg_reading", scrollable: true, bottomInset: 24) { art in
+            chrome(art)
+
+            ForEach(Array(reading.content.lines.ordered.enumerated()), id: \.offset) { index, entry in
+                let y = plateY[index]
+
+                VStack(alignment: .leading, spacing: art.frame.height * 0.004) {
+                    Text(entry.line.title.uppercased())
+                        .font(.custom("Baskerville-Bold", size: art.fontSize(0.0185)))
+                        .foregroundStyle(Theme.gold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(entry.line.subtitle)
+                        .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0128)))
+                        .foregroundStyle(Theme.goldLight.opacity(0.88))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                }
+                // The icon medallion's right edge sits at ~35.6% of the art (measured
+                // directly off bg_reading), so the label starts just past it.
+                .artFrame(art.rect(0.39, y, 0.43, 0.075), alignment: .leading)
+                .allowsHitTesting(false)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: art.fontSize(0.013), weight: .semibold))
+                    .foregroundStyle(Theme.gold)
+                    .artFrame(art.rect(0.845, y, 0.05, 0.075))
+                    .allowsHitTesting(false)
+
+                ArtHotspot(rect: art.rect(0.075, y - 0.012, 0.85, 0.10),
+                           label: "\(entry.line.title). \(entry.line.subtitle)") {
+                    detailLine = entry.kind
+                }
+            }
+
+            // VIEW FULL READING plate — pixel-measured at raw y 0.818–0.895, so the
+            // text is centered on 0.8565 rather than the plate's old (too-high) rect.
+            HStack(spacing: art.frame.width * 0.03) {
+                Sparkle(size: art.fontSize(0.011))
+                Text("VIEW FULL READING")
+                    .font(.custom("Baskerville-Bold", size: art.fontSize(0.0205)))
+                    .kerning(1.2)
+                    .foregroundStyle(Theme.goldBevel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                Sparkle(size: art.fontSize(0.011))
+            }
+            .artFrame(art.rect(0.11, 0.8265, 0.78, 0.060))
+            .allowsHitTesting(false)
+
+            ArtHotspot(rect: art.rect(0.06, 0.815, 0.88, 0.083), label: "View Full Reading") {
+                if isFree { appState.showPaywall = true } else { tab = .inDepth }
+            }
+
+            footer(art)
         }
     }
 
-    private func tabButton(_ value: Tab, _ title: String) -> some View {
-        Button { tab = value } label: {
-            Text(title).font(Typography.displaySmall)
-                .padding(.horizontal, 16).frame(minHeight: 44)
-                .frame(maxWidth: .infinity)
-                .foregroundStyle(tab == value ? Theme.background : Theme.goldLight)
-                .background(tab == value ? Theme.gold : Theme.panel, in: Capsule())
-        }.buttonStyle(.plain).accessibilityAddTraits(tab == value ? .isSelected : [])
+    // MARK: - Scrolling tabs
+
+    private func scrollingScreen<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
+        ArtScreen(image: "bg_frame", fit: true) { art in
+            chrome(art)
+
+            // The footer/disclaimer lives inside this same internal ScrollView rather
+            // than as a separate art-positioned overlay (contrast `overviewScreen`'s
+            // `footer(art)`): bg_frame's baked window leaves only a sliver of box below
+            // it before the outer, non-scrollable ArtScreen crops the rest, which left
+            // the §9 disclaimer unreachable on this tab. Scrolling it with the cards
+            // guarantees it's always reachable regardless of device height.
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: art.frame.height * 0.016) {
+                    content()
+                    footerInline(art)
+                }
+                .padding(.vertical, art.frame.height * 0.012)
+            }
+            .artFrame(art.rect(0.09, 0.235, 0.82, 0.665))
+        }
+    }
+
+    // MARK: - Shared chrome
+
+    @ViewBuilder
+    private func chrome(_ art: ArtGeometry) -> some View {
+        if tab == .overview {
+            WellButton(systemName: "arrow.left", label: "Back", size: art.fontSize(0.023)) { dismiss() }
+                .artFrame(art.rect(0.079, 0.084, 0.102, 0.057))
+            Text("YOUR READING")
+                .font(.custom("Baskerville-Bold", size: art.fontSize(0.031)))
+                .foregroundStyle(Theme.goldBevel)
+                .artFrame(art.rect(0.225, 0.105, 0.62, 0.063))
+        } else {
+            BackButton { dismiss() }.artFrame(ArtChrome.backFrame())
+        }
+
+        Button {
+            appState.navigate(.share(reading))
+        } label: {
+            IconMedallion(systemName: "square.and.arrow.up", diameter: ArtChrome.controlSize, backgroundOpacity: 1)
+        }
+        .artFrame(ArtChrome.mirroredFrame(boxWidth: art.box.width))
+        .accessibilityLabel("Share this reading")
+
+        if tab == .overview {
+            HStack(spacing: 0) {
+                ForEach([(Tab.overview, "OVERVIEW"), (.inDepth, "IN-DEPTH"), (.lines, "LINES")], id: \.0) { value, title in
+                    Button { tab = value } label: {
+                        Text(title).font(.custom("Baskerville-Bold", size: art.fontSize(0.015)))
+                            .padding(.leading, value == .overview ? art.frame.width * 0.025 : 0)
+                            .foregroundStyle(Theme.goldLight).frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityAddTraits(value == tab ? .isSelected : [])
+                }
+            }.artFrame(art.rect(0.088, 0.184, 0.822, 0.042))
+        } else {
+            ArtSelector(tabs: [(Tab.overview, "OVERVIEW"), (.inDepth, "IN-DEPTH"), (.lines, "LINES")], selection: $tab)
+                .artFrame(art.rect(0.10, 0.176, 0.80, 0.040))
+        }
+    }
+
+    private func footer(_ art: ArtGeometry) -> some View {
+        footerText(art)
+            .artFrame(art.rect(0.10, 0.935, 0.80, 0.045))
+            .allowsHitTesting(false)
+    }
+
+    /// Same copy as `footer(_:)`, laid out as a normal flow item instead of an
+    /// art-positioned overlay — used inside `scrollingScreen`'s internal ScrollView so it
+    /// scrolls with the content rather than needing its own reserved art real estate.
+    private func footerInline(_ art: ArtGeometry) -> some View {
+        footerText(art)
+            .padding(.top, art.frame.height * 0.01)
+    }
+
+    private func footerText(_ art: ArtGeometry) -> some View {
+        VStack(spacing: 1) {
+            Text("The future is in your hands.")
+                .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0128)))
+                .foregroundStyle(Theme.goldLight.opacity(0.85))
+            // Required disclaimer on every reading (§9).
+            Text("For entertainment purposes only.")
+                .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0108)))
+                .foregroundStyle(Theme.gold.opacity(0.65))
+        }
+        .multilineTextAlignment(.center)
     }
 
     private func line(for kind: PalmLine.Kind) -> PalmLine {
@@ -182,10 +304,10 @@ struct ReadingCard<Content: View>: View {
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(Theme.panel)
+                    .fill(Color.black.opacity(0.42))
                     .overlay(
                         RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(Theme.gold.opacity(0.18), lineWidth: 1)
+                            .strokeBorder(Theme.gold.opacity(0.55), lineWidth: 1)
                     )
             )
     }

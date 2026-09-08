@@ -5,6 +5,7 @@ import UIKit
 struct AlignHandView: View {
     let source: AppState.CaptureSource
     @Environment(AppState.self) private var appState
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var camera = CameraController()
@@ -12,45 +13,62 @@ struct AlignHandView: View {
     @State private var isCapturing = false
     @State private var isVisible = false
     @State private var errorMessage: String?
-    // The preview and submitted image always use the same portrait crop.
-    private let viewfinderAspect: CGFloat = 3.0 / 4.0
+    // Measured interior of the original 863 × 1822 painted viewfinder.
+    // Using the same rectangle for live preview and guide also defines the submitted crop.
+    private let viewfinder = CGRect(x: 108.0 / 863, y: 496.0 / 1822, width: 648.0 / 863, height: 842.0 / 1822)
+    private var viewfinderAspect: CGFloat {
+        let raw = ArtLayout.artSize("bg_align")
+        return viewfinder.width * raw.width / (viewfinder.height * raw.height)
+    }
 
     var body: some View {
-        JournalScreen {
-            JournalBack()
-            JournalHeader(eyebrow: "01 / Capture", title: "Find your light.", subtitle: "Center your open palm inside the frame.")
-            ZStack {
-                Color.black
-                if camera.isRunning, let session = camera.session {
+        ArtScreen(image: "bg_align", fit: true) { art in
+            let hole = art.rect(viewfinder.minX, viewfinder.minY, viewfinder.width, viewfinder.height)
+            if camera.isRunning, let session = camera.session {
+                ZStack(alignment: .topLeading) {
                     CameraPreview(session: session)
-                    Image(systemName: "hand.raised")
-                        .resizable().scaledToFit().padding(48)
-                        .foregroundStyle(.white.opacity(0.35)).accessibilityHidden(true)
-                } else {
-                    VStack(spacing: 16) {
-                        Image(systemName: "camera").font(.system(size: 36, weight: .light))
-                        Text(camera.isDenied ? "Allow camera access to photograph your palm." : camera.isUnavailable ? "A camera isn’t available on this device. Choose a photo from your library instead." : "Opening camera…")
-                            .multilineTextAlignment(.center).font(Typography.bodyText)
-                        if camera.isDenied {
-                            Button("Open Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }.tint(Theme.gold)
-                        }
-                    }.padding(28)
+                    // Screen blending reveals the original luminous guide over the feed.
+                    // Its frame is derived from the full artwork, never independently stretched.
+                    Image("bg_align").resizable()
+                        .frame(width: art.frame.width, height: art.frame.height)
+                        .offset(x: -viewfinder.minX * art.frame.width, y: -viewfinder.minY * art.frame.height)
+                        .blendMode(.screen)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
+                .frame(width: hole.width, height: hole.height, alignment: .topLeading)
+                .clipped()
+                .offset(x: hole.minX, y: hole.minY)
             }
-            .aspectRatio(viewfinderAspect, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Theme.gold.opacity(0.6), lineWidth: 1))
-            Label("Keep your fingers and wrist in view.", systemImage: "sun.max")
-                .font(Typography.caption).foregroundStyle(Theme.goldLight.opacity(0.7))
-        }
-        .safeAreaInset(edge: .bottom) {
-            JournalButton(title: "Capture Palm", icon: "camera") {
+            BackButton { dismiss() }.artFrame(ArtChrome.backFrame())
+            if camera.isDenied || camera.isUnavailable {
+                VStack(spacing: 12) {
+                    Text(camera.isDenied ? "Camera access is off." : "No camera available.")
+                        .font(Typography.bodyStrong)
+                    Text(camera.isDenied ? "Enable access in Settings to photograph your palm." : "Return to Capture and choose a photo from your library.")
+                        .font(Typography.caption)
+                    if camera.isDenied {
+                        Button("Open Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }.frame(minHeight: 44)
+                    }
+                }
+                .multilineTextAlignment(.center).foregroundStyle(Theme.goldLight)
+                .padding(16).background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 12))
+                .artFrame(art.rect(0.18, 0.42, 0.64, 0.20))
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("TIPS FOR BEST RESULTS").font(.custom("Baskerville-Bold", size: art.fontSize(0.012)))
+                Text("Use good lighting and show your full palm.").font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.014)))
+            }
+            .foregroundStyle(Theme.goldLight)
+            .artFrame(art.rect(0.27, 0.785, 0.56, 0.045), alignment: .leading)
+            Text("CONTINUE")
+                .font(.custom("Baskerville-Bold", size: art.fontSize(0.025)))
+                .foregroundStyle(Theme.goldBevel)
+                .artFrame(art.rect(0.19, 0.87, 0.62, 0.06))
+                .allowsHitTesting(false)
+            ArtHotspot(rect: art.rect(0.12, 0.855, 0.76, 0.09), label: "Capture Palm", enabled: camera.isRunning && !isCapturing) {
                 Task { await captureAndSubmit() }
             }
-            .disabled(!camera.isRunning || isCapturing)
-            .opacity(camera.isRunning ? 1 : 0.4)
-            .padding(.horizontal, 24).padding(.vertical, 12)
-            .background(Theme.background)
         }
         .overlay {
             if isCapturing { WorkingVeil(text: submission.state == .uploading ? "Preparing your reading…" : "Checking your photo…") }

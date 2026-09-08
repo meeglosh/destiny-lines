@@ -134,6 +134,17 @@ enum ArtLayout {
         )
     }
 
+    static func fittingFrame(for image: String, in box: CGRect) -> CGRect {
+        let size = artSize(image)
+        let insets = ArtInsets.for(image)
+        let contentWidth = size.width * (1 - insets.left - insets.right)
+        let contentHeight = size.height * (1 - insets.top - insets.bottom)
+        let scale = min(box.width / contentWidth, box.height / contentHeight)
+        return CGRect(x: box.midX - contentWidth * scale / 2 - insets.left * size.width * scale,
+                      y: box.minY - insets.top * size.height * scale,
+                      width: size.width * scale, height: size.height * scale)
+    }
+
     /// Standard layout: content width-fill, top-pinned.
     ///
     /// Crops the asset's own registered `ArtInsets.measured` margin off the left/top/right
@@ -172,6 +183,8 @@ struct ArtScreen<Overlay: View>: View {
     /// now except Splash, which opts into cover explicitly for true edge-to-edge fill
     /// under the status bar rather than a uniform top line.
     var cover = false
+    /// Fit the complete decorated content within the available safe area.
+    var fit = false
     /// 0 pins the artwork's top to the safe-area top (crop the bottom); 1 pins the
     /// bottom; 0.5 centres and crops both ends. Only used when `cover` is true.
     var verticalAnchor: CGFloat = 0
@@ -201,6 +214,7 @@ struct ArtScreen<Overlay: View>: View {
                     ? ArtLayout.fillingFrame(
                         for: image, in: box, verticalAnchor: verticalAnchor, contentInsets: contentInsets
                     )
+                    : fit ? ArtLayout.fittingFrame(for: image, in: box)
                     : ArtLayout.standardFrame(for: image, in: box),
                 box: box
             )

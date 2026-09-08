@@ -1,12 +1,27 @@
 import SwiftUI
 
-/// Progress follows the network request; decorative media can never delay a result.
+/// Analyzing interstitial: the animated halo clip plays with its own audio, replacing
+/// the static DL-analyzing-palm composition. The app moves on when the server answers; video playback never blocks the result.
+///
+/// The clip carries its own banner, caption and framing; the plate at the bottom is
+/// deliberately empty so the live copy below sits inside it.
 struct AnalyzingView: View {
     let objectKey: String
 
     @Environment(AppState.self) private var appState
     @Environment(ReadingStore.self) private var readingStore
+    @Environment(AudioPlayer.self) private var audio
+
+    /// Interior of the plate baked into the clip, in the clip's normalized space.
+    /// Measured from the artwork: the frame runs 0.115...0.885 across and
+    /// 0.815...0.950 down, with a divider ornament at 0.920.
+    private let plate = (x: 0.115, y: 0.815, width: 0.770, height: 0.135)
+
+    /// The clip's native pixel dimensions, used for aspect-fit.
+    private let clipAspect: CGFloat = 684.0 / 1278.0
+
     @State private var outcome: Outcome?
+    @State private var clipFinished = false
     @State private var failureMessage = ""
     @State private var showFailure = false
 
@@ -18,17 +33,58 @@ struct AnalyzingView: View {
     }
 
     var body: some View {
-        JournalScreen {
-            JournalHeader(eyebrow: "02 / Discover", title: "Following your lines.", subtitle: "A moment to pause. Your reading is on its way.")
-            PalmSeal().frame(maxWidth: .infinity).padding(.vertical, 32)
-            ProgressView().tint(Theme.gold).frame(maxWidth: .infinity)
-            Text("We’re looking at the patterns that make your palm unique.").font(Typography.bodyText).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            Label("Your photo is deleted from our servers when processing finishes.", systemImage: "lock.shield").font(Typography.caption).foregroundStyle(Theme.goldLight.opacity(0.65))
+        GeometryReader { proxy in
+            // Fit the clip whole so none of its own framing is cropped; the app's
+            // near-black backdrop fills the letterbox.
+            let fitted = fittedRect(in: proxy.size, aspect: clipAspect)
+
+            ZStack {
+                LoopingVideoView(
+                    resource: "analyzing_halo",
+                    fileExtension: "mp4",
+                    isMuted: audio.isMuted
+                ) {
+                    clipFinished = true
+                    advanceIfReady()
+                }
+                .frame(width: fitted.width, height: fitted.height)
+                .position(x: fitted.midX, y: fitted.midY)
+                .accessibilityLabel("Reading your lines. Analyzing your palm.")
+
+                // Live copy inside the clip's empty plate.
+                VStack(spacing: fitted.height * 0.012) {
+                    Text("This may take a few seconds.")
+                        .font(Typography.bodyText)
+                        .foregroundStyle(Theme.goldLight)
+
+                    // §6.1 privacy line for this screen.
+                    Text("We delete your photo as soon as this finishes.")
+                        .font(Typography.fine)
+                        .foregroundStyle(Theme.goldLight.opacity(0.72))
+                }
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.6)
+                .frame(
+                    width: fitted.width * plate.width,
+                    height: fitted.height * plate.height
+                )
+                .position(
+                    x: fitted.minX + fitted.width * (plate.x + plate.width / 2),
+                    y: fitted.minY + fitted.height * (plate.y + plate.height / 2)
+                )
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .background(Theme.background.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden()
-        .task {
-            await analyze()
+        .task { await analyze() }
+        .onAppear {
+            // The clip has its own soundtrack; the looping booth music would fight it.
+            audio.pauseForVideo()
         }
+        .onDisappear { audio.resumeAfterVideo() }
         .alert("The Vision Faded", isPresented: $showFailure) {
             Button("Try Again") {
                 appState.popToRoot()
@@ -40,6 +96,19 @@ struct AnalyzingView: View {
         } message: {
             Text(failureMessage)
         }
+    }
+
+    /// Aspect-fit rect, centered.
+    private func fittedRect(in size: CGSize, aspect: CGFloat) -> CGRect {
+        let scale = min(size.width / aspect, size.height) / size.height
+        let height = size.height * scale
+        let width = height * aspect
+        return CGRect(
+            x: (size.width - width) / 2,
+            y: (size.height - height) / 2,
+            width: width,
+            height: height
+        )
     }
 
     // MARK: - Pipeline
@@ -64,6 +133,7 @@ struct AnalyzingView: View {
         advanceIfReady()
     }
 
+    /// Advance as soon as the server answers, even if decorative media is unavailable.
     private func advanceIfReady() {
         guard let outcome else { return }
 

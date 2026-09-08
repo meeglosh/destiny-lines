@@ -1,20 +1,28 @@
 import SwiftUI
 
-/// A brief welcome while anonymous sign-in starts.
+/// Launch screen over the painted splash background — the wordmark, hand and tagline are
+/// all painted. This adds only the progress indicator, performs anonymous sign-in, and
+/// holds for a minimum of 3 seconds so it never flashes past (§9.1).
 struct SplashView: View {
     let onFinished: () -> Void
 
     @State private var progress: CGFloat = 0.05
 
     var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            VStack(spacing: 24) {
-                PalmSeal()
-                Text("Destiny Lines").font(Typography.wordmark)
-                Text("A little wonder awaits.").font(Typography.bodyText)
-                ProgressView().tint(Theme.gold).padding(.top, 24)
-            }.foregroundStyle(Theme.goldLight)
+        ArtScreen(image: "bg_splash", cover: true, ignoresSafeAreaEdges: .all) { art in
+            VStack(spacing: art.frame.height * 0.010) {
+                Text("SEEING POSSIBILITIES...")
+                    .font(.custom("Baskerville-Bold", size: art.fontSize(0.0125)))
+                    .kerning(1.6)
+                    .foregroundStyle(Theme.gold.opacity(0.9))
+
+                ProgressView(value: progress)
+                    .progressViewStyle(.linear)
+                    .tint(Theme.gold)
+                    .frame(width: art.frame.width * 0.42)
+            }
+            .artFrame(art.rect(0.20, 0.905, 0.60, 0.06))
+            .accessibilityLabel("Seeing possibilities")
         }
         .task { await start() }
         .onAppear {
