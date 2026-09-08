@@ -1,5 +1,9 @@
 # HANDOFF — Destiny Lines session state
 
+## September 8 TestFlight upload
+
+Version **1.0 (2)** of the carnival restoration uploaded successfully to GAPCO App Store Connect on September 8, 2026. Xcode reported `Upload succeeded` and `EXPORT SUCCEEDED`; Apple processing was pending at upload completion. The archived binary was verified as build 2. Version fields now resolve from the build settings through `project.yml`.
+
 ## September 8 carnival restoration
 
 The owner requested returning to the original carnival references. `codex/product-redesign` now restores those visuals while preserving camera/audio reliability fixes. See `REDESIGN.md` and `screenshots/carnival/` for the current implementation. The journal screenshots are historical. Camera geometry now follows the actual viewfinder interior; the older alignment notes below are superseded.
@@ -15,7 +19,7 @@ Last updated: 2026-08-25 (after commit `dec691c`). Read alongside `CLAUDE.md` (t
 
 ## Open items (in rough priority order)
 
-1. **TestFlight upload from a new session needs the GAPCO Issuer ID.** API key `AuthKey_9P25T9UA6L.p8` is in `~/.appstoreconnect/private_keys/` (user-confirmed as the GAPCO key), but its Issuer ID was never recorded. Ask the owner (App Store Connect → Users and Access → Integrations). Do not use `657V374P5H` / issuer `69a6de72-...` — that's the old Kenzora key.
+1. **TestFlight authentication resolved.** GAPCO API key `AuthKey_9P25T9UA6L.p8` is in `~/.appstoreconnect/private_keys/`; the owner supplied issuer ID `b24f8676-542c-4f39-93de-7f011745a5f0`. Use these with `xcodebuild -exportArchive -allowProvisioningUpdates` and the `-authenticationKeyPath`, `-authenticationKeyID`, and `-authenticationKeyIssuerID` arguments. ExportOptions destination `upload` both exports and uploads, so do not upload again with altool. Xcode account-based export failed; API-key authentication refreshed signing and succeeded. Never commit the private key. Do not use old Kenzora key `657V374P5H`.
 2. **Subscriptions not yet created in App Store Connect** (owner task). Until then, purchases can't be tested anywhere (local StoreKit is broken, sandbox needs ASC products). Product IDs are in the constants file per CLAUDE.md §7.6.
 3. **Art re-exports needed (owner/Photoshop)**: `bg_capture`, `bg_reading`, `bg_share`, `bg_paywall` have circular button wells baked in that now show as faint ghost rings near the standardized chrome. `bg_history`, `bg_list`, `bg_message` imagesets are unreferenced (delete or repurpose). After any re-export, re-measure margins and update `ArtInsets.measured` (method documented at the registry).
 4. **Device test of the camera flow**: the viewfinder WYSIWYG crop fix (`ImageProcessor.crop(_:toAspect:)`, `PalmSubmission.submit(_:croppedToAspect:)`) can't be exercised in the simulator (no live camera). Verify on hardware once a GAPCO build is on TestFlight.
