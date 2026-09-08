@@ -8,13 +8,13 @@ enum Theme {
     // MARK: - Colors
 
     /// Near-black warm background, `#0D0A08`.
-    static let background = Color(red: 0x0D / 255, green: 0x0A / 255, blue: 0x08 / 255)
+    static let background = Color(red: 0x10 / 255, green: 0x1B / 255, blue: 0x1B / 255)
 
     /// Slightly lifted panel background, the dark leather of card interiors.
-    static let panel = Color(red: 0x17 / 255, green: 0x11 / 255, blue: 0x0C / 255)
+    static let panel = Color(red: 0x19 / 255, green: 0x29 / 255, blue: 0x28 / 255)
 
     /// Primary gold, `#D9A441` — frames, icons, display type.
-    static let gold = Color(red: 0xD9 / 255, green: 0xA4 / 255, blue: 0x41 / 255)
+    static let gold = Color(red: 0xD5 / 255, green: 0xB7 / 255, blue: 0x7D / 255)
 
     /// Light gold, `#F0D9A8` — body text on dark, subtitles.
     static let goldLight = Color(red: 0xF0 / 255, green: 0xD9 / 255, blue: 0xA8 / 255)

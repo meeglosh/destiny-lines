@@ -31,6 +31,9 @@ final class ArtHotspotTests: XCTestCase {
         let screen = app.windows.firstMatch.frame
         var seen: [CGRect] = []
         for button in app.buttons.allElementsBoundByIndex {
+            // XCTest includes controls from the screen underneath a full-screen cover.
+            // Only visible, interactive controls participate in overlap checks.
+            guard button.isHittable else { continue }
             let frame = button.frame
             guard frame.width > 0, frame.height > 0 else { continue }
 
@@ -59,7 +62,7 @@ final class ArtHotspotTests: XCTestCase {
                       "History tab did not appear")
 
         app.buttons["Insights"].tap()
-        XCTAssertTrue(element(containing: "STARS ARE STILL ALIGNING", in: app).waitForExistence(timeout: 5),
+        XCTAssertTrue(element(containing: "Your insights", in: app).waitForExistence(timeout: 5),
                       "Insights tab did not appear")
 
         app.buttons["Settings"].tap()
@@ -120,7 +123,7 @@ final class ArtHotspotTests: XCTestCase {
         assertControlsAreSane(app)
 
         app.buttons["IN-DEPTH"].tap()
-        XCTAssertTrue(element(containing: "KEY INSIGHTS", in: app).waitForExistence(timeout: 5),
+        XCTAssertTrue(element(containing: "THE NEAR FUTURE", in: app).waitForExistence(timeout: 5),
                       "IN-DEPTH did not show timeline content")
 
         app.buttons["LINES"].tap()
@@ -158,7 +161,7 @@ final class ArtHotspotTests: XCTestCase {
         let app = launch("paywall")
         assertControlsAreSane(app)
         XCTAssertTrue(app.buttons["Close"].isHittable, "Paywall close is not hittable")
-        XCTAssertTrue(element(containing: "START FREE TRIAL", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Subscribe"].waitForExistence(timeout: 5))
     }
 }
 

@@ -2,142 +2,81 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-/// Align over the painted camera-guide background. The live feed sits inside the painted
-/// viewfinder, with the guide artwork drawn on top of it.
 struct AlignHandView: View {
     let source: AppState.CaptureSource
-
     @Environment(AppState.self) private var appState
-    @Environment(\.dismiss) private var dismiss
-
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var camera = CameraController()
     @State private var submission = PalmSubmission()
-
-    /// Viewfinder hole in the background's coordinate space (fractions of the full raw
-    /// `bg_align` image, per `ArtLayout.standardFrame`'s coordinate contract). Both the
-    /// live feed and `hand_guide` are placed at this exact rect — `hand_guide` is not a
-    /// plain transparent line-art guide, it's a 1:1 pixel crop of `bg_align` itself
-    /// (banner sliver, frame border, hand outline, all baked in at partial opacity), cut
-    /// starting at this rect's raw top-left corner. So this rect is not "the interior of
-    /// the painted frame" — it deliberately starts above the frame's top border to include
-    /// the banner peek, and it is what registers `hand_guide`'s baked border pixel-for-
-    /// pixel onto `bg_align`'s own painted border underneath.
-    ///
-    /// Re-verified 2026-08-08 against the standardFrame (full-raw-image-fraction)
-    /// contract: composited `hand_guide.png` onto `bg_align.png` at this rect's raw pixel
-    /// origin (86, 282) with no scaling (690x993, `hand_guide`'s native size, equals this
-    /// rect's raw pixel size to within 0.5px) — the two border-line stacks landed exactly
-    /// on top of each other with zero visible seam. These values were already correct;
-    /// they predate the standardization but happen to have always been full-raw-image
-    /// fractions, so the standardization did not change what they resolve to. Do not
-    /// "correct" this to the frame's interior edges — that was tried and it breaks the
-    /// `hand_guide` registration (produces a visibly doubled border/banner).
-    private let viewfinder = (x: 0.10, y: 0.155, w: 0.80, h: 0.545)
-
-    /// The hole's width:height ratio, in the same terms `resizeAspectFill` uses on the
-    /// live preview layer — derived from the raw asset's pixel size so it stays correct
-    /// if `bg_align` is re-exported at a different resolution (same content proportions).
-    private var viewfinderAspect: CGFloat {
-        let raw = ArtLayout.artSize("bg_align")
-        return (viewfinder.w * raw.width) / (viewfinder.h * raw.height)
-    }
+    @State private var isCapturing = false
+    @State private var isVisible = false
+    @State private var errorMessage: String?
+    // The preview and submitted image always use the same portrait crop.
+    private let viewfinderAspect: CGFloat = 3.0 / 4.0
 
     var body: some View {
-        ArtScreen(image: "bg_align") { art in
-            let hole = art.rect(viewfinder.x, viewfinder.y, viewfinder.w, viewfinder.h)
-
-            // Live feed inside the painted viewfinder…
-            Group {
+        JournalScreen {
+            JournalBack()
+            JournalHeader(eyebrow: "01 / Capture", title: "Find your light.", subtitle: "Center your open palm inside the frame.")
+            ZStack {
+                Color.black
                 if camera.isRunning, let session = camera.session {
                     CameraPreview(session: session)
+                    Image(systemName: "hand.raised")
+                        .resizable().scaledToFit().padding(48)
+                        .foregroundStyle(.white.opacity(0.35)).accessibilityHidden(true)
                 } else {
-                    ZStack {
-                        Color.black.opacity(0.9)
+                    VStack(spacing: 16) {
+                        Image(systemName: "camera").font(.system(size: 36, weight: .light))
+                        Text(camera.isDenied ? "Allow camera access to photograph your palm." : camera.isUnavailable ? "A camera isn’t available on this device. Choose a photo from your library instead." : "Opening camera…")
+                            .multilineTextAlignment(.center).font(Typography.bodyText)
                         if camera.isDenied {
-                            Text("Camera access is off.\nEnable it in Settings to take a photo.")
-                                .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0135)))
-                                .foregroundStyle(Theme.goldLight)
-                                .multilineTextAlignment(.center)
-                                .padding(20)
-                        } else {
-                            ProgressView().tint(Theme.gold)
+                            Button("Open Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }.tint(Theme.gold)
                         }
-                    }
+                    }.padding(28)
                 }
             }
-            .artFrame(hole)
-            .clipShape(RoundedRectangle(cornerRadius: hole.width * 0.03))
-
-            // …with the painted glow, crosshairs and brackets keyed over the top, so the
-            // guide reads against the feed instead of hiding it. `hand_guide`'s native
-            // pixel aspect (690x993) equals `hole`'s aspect by construction (see
-            // `viewfinder`'s doc comment), so a plain resizable fill is undistorted and
-            // pixel-registered — no aspect drift, no scaledToFill/clip needed.
-            Image("hand_guide")
-                .resizable()
-                .artFrame(hole)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-
-            BackButton { dismiss() }
-                .artFrame(ArtChrome.backFrame())
-
-            // Tip plate.
-            HStack(spacing: art.frame.width * 0.02) {
-                Image(systemName: "lightbulb.fill")
-                    .font(.system(size: art.fontSize(0.016)))
-                    .foregroundStyle(Theme.goldBevel)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("TIPS FOR BEST RESULTS")
-                        .font(.custom("Rye-Regular", size: art.fontSize(0.0125)))
-                        .foregroundStyle(Theme.gold)
-                    Text("Use good lighting and a clear background.")
-                        .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0118)))
-                        .foregroundStyle(Theme.goldLight.opacity(0.9))
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            }
-            .artFrame(art.rect(0.145, 0.772, 0.71, 0.048), alignment: .leading)
-            .allowsHitTesting(false)
-
-            // CONTINUE plate.
-            HStack(spacing: art.frame.width * 0.03) {
-                Sparkle(size: art.fontSize(0.011))
-                Text("CONTINUE")
-                    .font(.custom("Rye-Regular", size: art.fontSize(0.021)))
-                    .kerning(1.4)
-                    .foregroundStyle(Theme.goldBevel)
-                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-                Sparkle(size: art.fontSize(0.011))
-            }
-            .artFrame(art.rect(0.16, 0.868, 0.68, 0.050))
-            .allowsHitTesting(false)
-
-            ArtHotspot(rect: art.rect(0.11, 0.856, 0.78, 0.072),
-                       label: "Continue. Takes the photo.",
-                       enabled: camera.isRunning) {
+            .aspectRatio(viewfinderAspect, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Theme.gold.opacity(0.6), lineWidth: 1))
+            Label("Keep your fingers and wrist in view.", systemImage: "sun.max")
+                .font(Typography.caption).foregroundStyle(Theme.goldLight.opacity(0.7))
+        }
+        .safeAreaInset(edge: .bottom) {
+            JournalButton(title: "Capture Palm", icon: "camera") {
                 Task { await captureAndSubmit() }
             }
-
-            if submission.state != .idle {
-                WorkingVeil(text: submission.state == .checking
-                            ? "Looking for your hand..."
-                            : "Sending to the spirits...")
-            }
+            .disabled(!camera.isRunning || isCapturing)
+            .opacity(camera.isRunning ? 1 : 0.4)
+            .padding(.horizontal, 24).padding(.vertical, 12)
+            .background(Theme.background)
         }
-        .task { await camera.start() }
-        .onDisappear { camera.stop() }
+        .overlay {
+            if isCapturing { WorkingVeil(text: submission.state == .uploading ? "Preparing your reading…" : "Checking your photo…") }
+        }
+        .task { isVisible = true; await camera.start() }
+        .onDisappear { isVisible = false; camera.stop() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, isVisible { Task { await camera.start() } }
+            else { camera.stop() }
+        }
+        .alert("Couldn’t capture your palm", isPresented: Binding(get: { errorMessage != nil }, set: { _ in errorMessage = nil })) {
+            Button("Try Again", role: .cancel) {}
+        } message: { Text(errorMessage ?? "") }
     }
 
     private func captureAndSubmit() async {
-        guard let image = await camera.capturePhoto() else { return }
-        // Crop to what the live preview actually showed inside the hole before anything
-        // downstream sees the photo — Gate 1 and the upload must judge the same pixels
-        // the user aligned, not the full uncropped sensor frame. See `viewfinderAspect`.
+        guard !isCapturing else { return }
+        isCapturing = true
+        defer { isCapturing = false }
+        guard let image = await camera.capturePhoto() else {
+            errorMessage = "The camera could not take a photo. Please try again."
+            return
+        }
         if let route = await submission.submit(image, croppedToAspect: viewfinderAspect) {
             appState.navigate(route)
-        }
+        } else if case .failed(let message) = submission.state { errorMessage = message }
     }
 }
 
@@ -148,12 +87,24 @@ struct AlignHandView: View {
 final class CameraController: NSObject {
     private(set) var isRunning = false
     private(set) var isDenied = false
+    private(set) var isUnavailable = false
+    private var isStarting = false
+    private var generation = 0
+    private let sessionQueue = DispatchQueue(label: "app.destinylines.camera")
     private(set) var session: AVCaptureSession?
 
     private let output = AVCapturePhotoOutput()
     private var continuation: CheckedContinuation<UIImage?, Never>?
+    private var captureID: Int64?
 
     func start() async {
+        guard !isRunning, !isStarting else { return }
+        isStarting = true
+        generation += 1
+        let currentGeneration = generation
+        defer { isStarting = false }
+        isDenied = false
+        isUnavailable = false
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         if status == .notDetermined {
             guard await AVCaptureDevice.requestAccess(for: .video) else {
@@ -165,6 +116,16 @@ final class CameraController: NSObject {
             return
         }
 
+        guard currentGeneration == generation else { return }
+        if let session {
+            await withCheckedContinuation { continuation in
+                sessionQueue.async { session.startRunning(); continuation.resume() }
+            }
+            guard currentGeneration == generation else { return }
+            isRunning = session.isRunning
+            isUnavailable = !isRunning
+            return
+        }
         let session = AVCaptureSession()
         session.sessionPreset = .photo
         guard
@@ -173,28 +134,41 @@ final class CameraController: NSObject {
             session.canAddInput(input),
             session.canAddOutput(output)
         else {
-            isDenied = true
+            isUnavailable = true
             return
         }
         session.addInput(input)
         session.addOutput(output)
 
+        if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
+            connection.videoRotationAngle = 90
+        }
         self.session = session
-        Task.detached { session.startRunning() }
-        isRunning = true
+        await withCheckedContinuation { continuation in
+            sessionQueue.async { session.startRunning(); continuation.resume() }
+        }
+        guard currentGeneration == generation else { return }
+        isRunning = session.isRunning
+        isUnavailable = !isRunning
     }
 
     func stop() {
+        generation += 1
         let session = session
-        Task.detached { session?.stopRunning() }
+        sessionQueue.async { session?.stopRunning() }
         isRunning = false
+        continuation?.resume(returning: nil)
+        continuation = nil
+        captureID = nil
     }
 
     func capturePhoto() async -> UIImage? {
-        guard isRunning else { return nil }
+        guard isRunning, continuation == nil else { return nil }
         return await withCheckedContinuation { continuation in
             self.continuation = continuation
-            output.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
+            let settings = AVCapturePhotoSettings()
+            captureID = settings.uniqueID
+            output.capturePhoto(with: settings, delegate: self)
         }
     }
 }
@@ -205,10 +179,13 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         didFinishProcessingPhoto photo: AVCapturePhoto,
         error: Error?
     ) {
-        let image = photo.fileDataRepresentation().flatMap(UIImage.init(data:))
+        let image = error == nil ? photo.fileDataRepresentation().flatMap(UIImage.init(data:)) : nil
+        let identifier = photo.resolvedSettings.uniqueID
         Task { @MainActor in
+            guard captureID == identifier else { return }
             continuation?.resume(returning: image)
             continuation = nil
+            captureID = nil
         }
     }
 }
@@ -223,9 +200,17 @@ struct CameraPreview: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: PreviewView, context: Context) {}
+    func updateUIView(_ uiView: PreviewView, context: Context) {
+        uiView.videoPreviewLayer.session = session
+    }
 
     final class PreviewView: UIView {
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if let connection = videoPreviewLayer.connection, connection.isVideoRotationAngleSupported(90) {
+                connection.videoRotationAngle = 90
+            }
+        }
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         var videoPreviewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
     }

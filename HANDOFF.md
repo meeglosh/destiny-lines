@@ -1,5 +1,10 @@
 # HANDOFF — Destiny Lines session state
 
+## September 8 redesign update
+
+The UI architecture described below is superseded on `codex/product-redesign`. See `REDESIGN.md` for the new native journal interface, camera/audio fixes, verification, and remaining release checks. The older backend/account notes below remain useful; do not treat the former painted-screen calibration workflow as the current UI architecture.
+
+
 Last updated: 2026-08-25 (after commit `dec691c`). Read alongside `CLAUDE.md` (the spec, which this file does not repeat).
 
 ## Where things stand

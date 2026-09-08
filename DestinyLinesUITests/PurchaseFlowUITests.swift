@@ -21,8 +21,10 @@ final class PurchaseFlowUITests: XCTestCase {
     /// StoreKit testing is broken (see StoreManagerTests), these tests skip rather
     /// than fail, and activate automatically wherever the toolchain works.
     private func requireProductsLoaded(_ app: XCUIApplication) throws -> XCUIElement {
-        let cta = app.buttons["Start free trial"]
-        if !cta.waitForExistence(timeout: 15) {
+        let cta = app.buttons["Subscribe"]
+        if !NSPredicate(format: "exists == true AND enabled == true").evaluate(with: cta) {
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: cta)
+            if XCTWaiter.wait(for: [ready], timeout: 15) == .completed { return cta }
             throw XCTSkip("Local StoreKit configuration supplied no products — broken toolchain environment")
         }
         return cta

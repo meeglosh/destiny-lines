@@ -15,56 +15,38 @@ struct SettingsView: View {
     @State private var deleteFailed = false
 
     var body: some View {
-        ArtScreen(image: "bg_frame") { art in
-            VStack(spacing: art.frame.height * 0.004) {
-                Text("SETTINGS")
-                    .font(.custom("Rye-Regular", size: art.fontSize(0.030)))
-                    .foregroundStyle(Theme.goldBevel)
-                    .shadow(color: Theme.glow.opacity(0.35), radius: 8)
-                OrnamentDivider()
-                    .frame(width: art.frame.width * 0.5)
-            }
-            .artFrame(art.rect(0.15, 0.085, 0.70, 0.06))
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: art.frame.height * 0.012) {
-                    ArtRow(icon: "arrow.clockwise", title: "RESTORE PURCHASES",
+        JournalScreen {
+            JournalHeader(eyebrow: "Make yourself at home", title: "Settings")
+            VStack(spacing: 12) {
+                    JournalRow(icon: "arrow.clockwise", title: "RESTORE PURCHASES",
                            subtitle: isRestoring ? "Restoring..." : "Recover a subscription") {
                         Task { await restore() }
                     }
-                    ArtRow(icon: "crown.fill", title: "MANAGE SUBSCRIPTION",
+                    JournalRow(icon: "crown.fill", title: "MANAGE SUBSCRIPTION",
                            subtitle: "Change or cancel your plan") {
                         openURL(URL(string: "https://apps.apple.com/account/subscriptions")!)
                     }
                     // §6.1 — the dedicated privacy row.
-                    ArtRow(icon: "lock.shield.fill", title: "YOUR PRIVACY",
+                    JournalRow(icon: "lock.shield.fill", title: "YOUR PRIVACY",
                            subtitle: "How we handle your photo") {
                         appState.navigate(.privacyExplainer)
                     }
-                    ArtRow(icon: "doc.text.fill", title: "PRIVACY POLICY", subtitle: "The full policy") {
+                    JournalRow(icon: "doc.text.fill", title: "PRIVACY POLICY", subtitle: "The full policy") {
                         openURL(URL(string: "https://destinylines.app/privacy")!)
                     }
-                    ArtRow(icon: "doc.plaintext.fill", title: "TERMS OF USE", subtitle: "The rules of the road") {
+                    JournalRow(icon: "doc.plaintext.fill", title: "TERMS OF USE", subtitle: "The rules of the road") {
                         openURL(URL(string: "https://destinylines.app/terms")!)
                     }
-                    ArtRow(icon: "envelope.fill", title: "CONTACT", subtitle: "Reach the keepers of the booth") {
+                    JournalRow(icon: "envelope.fill", title: "CONTACT", subtitle: "Reach the keepers of the booth") {
                         openURL(URL(string: "mailto:support@destinylines.app")!)
                     }
-                    ArtRow(icon: "trash.fill", title: "DELETE ACCOUNT", subtitle: "Remove your data for good") {
+                    JournalRow(icon: "trash.fill", title: "DELETE ACCOUNT", subtitle: "Remove your data for good") {
                         confirmDelete = true
                     }
 
-                    // Required disclaimer placement (§9).
-                    Text("Destiny Lines is for entertainment purposes only. Readings are not medical, psychological, financial, or legal advice.")
-                        .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0108)))
-                        .foregroundStyle(Theme.goldLight.opacity(0.6))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, art.frame.height * 0.012)
-                        .padding(.horizontal, 12)
-                }
-                .padding(.vertical, art.frame.height * 0.008)
             }
-            .artFrame(art.rect(0.10, 0.165, 0.80, 0.645))
+            Text("Destiny Lines is for entertainment purposes only. Readings are not medical, psychological, financial, or legal advice.")
+                .font(Typography.caption).foregroundStyle(Theme.goldLight.opacity(0.6))
         }
         .alert("Restore Purchases", isPresented: Binding(get: { restoreMessage != nil }, set: { _ in restoreMessage = nil })) {
             Button("OK", role: .cancel) {}
@@ -112,17 +94,9 @@ struct PrivacyExplainerView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ArtScreen(image: "bg_frame") { art in
-            BackButton { dismiss() }
-                .artFrame(ArtChrome.backFrame())
-
-            Text("YOUR PRIVACY")
-                .font(.custom("Rye-Regular", size: art.fontSize(0.026)))
-                .foregroundStyle(Theme.goldBevel)
-                .artFrame(art.rect(0.20, 0.085, 0.60, 0.05))
-
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 16) {
+        JournalScreen {
+            JournalBack()
+            JournalHeader(eyebrow: "Your photo, your privacy", title: "A reading. Not a record.")
                     point("timer", "Your photo is deleted immediately",
                           "Your palm photo exists on our servers only for the seconds it takes to prepare your reading. As soon as your reading is ready — or if anything goes wrong — the photo is deleted. We never keep it, and it is never saved to your device by this app.")
                     point("eye.slash.fill", "No location, no identity",
@@ -132,14 +106,6 @@ struct PrivacyExplainerView: View {
                     point("iphone", "Checked on your device first",
                           "Photos that don't show a hand are turned away on your device and never uploaded at all.")
 
-                    Text("The full privacy policy names every processor and retention window.")
-                        .font(Typography.fine)
-                        .foregroundStyle(Theme.goldLight.opacity(0.7))
-                        .padding(.top, 4)
-                }
-                .padding(.vertical, 10)
-            }
-            .artFrame(art.rect(0.115, 0.165, 0.77, 0.70))
         }
     }
 

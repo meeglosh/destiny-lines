@@ -13,19 +13,19 @@ enum Typography {
     private static let bodyBold = "AlegreyaSans-Bold"
 
     /// Giant wordmark ("DESTINY LINES" on Home).
-    static var wordmark: Font { .custom(display, size: 40, relativeTo: .largeTitle) }
+    static var wordmark: Font { .custom("Georgia", size: 38, relativeTo: .largeTitle) }
 
     /// Screen titles in banners ("CAPTURE YOUR HAND").
-    static var title: Font { .custom(display, size: 26, relativeTo: .title) }
+    static var title: Font { .system(.title, design: .serif) }
 
     /// Section headers and card titles ("LIFE LINE", "MY READINGS" rows).
-    static var heading: Font { .custom(display, size: 19, relativeTo: .title3) }
+    static var heading: Font { .system(.title3, design: .serif) }
 
     /// CTA button labels ("NEW READING").
-    static var cta: Font { .custom(display, size: 24, relativeTo: .title2) }
+    static var cta: Font { .custom(bodyBold, size: 20, relativeTo: .headline) }
 
     /// Smaller display accents (tab labels, badges, prices).
-    static var displaySmall: Font { .custom(display, size: 13, relativeTo: .footnote) }
+    static var displaySmall: Font { .custom(bodyBold, size: 13, relativeTo: .footnote) }
 
     /// Standard body copy.
     static var bodyText: Font { .custom(body, size: 17, relativeTo: .body) }
