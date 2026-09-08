@@ -34,4 +34,4 @@ This pass reuses the existing `btn_primary`, `btn_tertiary`, `bg_frame`, and nav
 - The camera action says “Capture Palm.” Empty-history Home offers privacy help instead of a share icon that unexpectedly starts Capture. Share saving has a pending state and accurate success/failure alert titles.
 - Photo-upload errors explain the next action in plain language.
 
-This is a source/UI update after TestFlight build 3; it has not been uploaded as a new TestFlight build. Current UX previews live in `screenshots/component-ux/`. It is not a claim of complete accessibility or purchase-flow certification.
+This component-library UX pass was uploaded successfully to TestFlight as version 1.0 (4) on September 8, 2026; Apple processing was pending at upload completion. Current UX previews live in `screenshots/component-ux/`. It is not a claim of complete accessibility or purchase-flow certification.
