@@ -225,6 +225,12 @@ struct ArtScreen<Overlay: View>: View {
                     .frame(width: art.frame.width, height: art.frame.height)
                     .offset(x: art.frame.minX, y: art.frame.minY)
 
+                if AmbientArtwork.supports(image) {
+                    AmbientArtwork(asset: image)
+                        .frame(width: art.frame.width, height: art.frame.height)
+                        .offset(x: art.frame.minX, y: art.frame.minY)
+                }
+
                 overlay(art)
             }
 

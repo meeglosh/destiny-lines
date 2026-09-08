@@ -35,3 +35,10 @@ This pass reuses the existing `btn_primary`, `btn_tertiary`, `bg_frame`, and nav
 - Photo-upload errors explain the next action in plain language.
 
 This component-library UX pass was uploaded successfully to TestFlight as version 1.0 (4) on September 8, 2026; Apple processing was pending at upload completion. Current UX previews live in `screenshots/component-ux/`. It is not a claim of complete accessibility or purchase-flow certification.
+
+
+## Ambient carnival lighting (after build 4)
+
+`AmbientArtwork` adds a lightweight Canvas overlay registered to pixel-measured bulb centers in the original assets. Home's arch, palm medallion, and New Reading marquee have independently phased warm light; the CTA emits a slow halo around its edge, with its face excluded to protect lettering. The existing crystal ball has a breathing glow and five tiny drifting sparks confined to its glass. Shared primary/ornate buttons, reusable page frames, and the selected navigation plate use the same lighting language at lower intensity where appropriate.
+
+The layer never changes layout or accepts touches. Reduce Motion removes all new ambient effects, disabled buttons do not animate, hidden/background views pause, and Low Power Mode lowers the target refresh rate from 20 to 8 fps. The camera artwork is explicitly excluded. Three motion-policy/intensity tests and three navigation/control tests passed. Home and Read-tab recordings are in `screenshots/motion/`; no new raster assets or dependencies were introduced. This pass is not yet uploaded to TestFlight.

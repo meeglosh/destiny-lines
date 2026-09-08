@@ -1,5 +1,9 @@
 # HANDOFF — Destiny Lines session state
 
+## September 8 ambient animation pass (after TestFlight build 4)
+
+Added shared `AmbientArtwork` Canvas lighting for `bg_home`, `bg_frame`, `btn_primary`, `btn_ornate`, and `nav_active`. Bulbs use measured normalized coordinates, independent gentle intensity curves, and warm halos. Home's CTA has a slow surrounding glow; its crystal ball has a soft core and five small moving sparks. Reduce Motion disables the new effects; background/offscreen views pause; Low Power Mode reduces refresh frequency. The overlay is noninteractive and excludes live-camera artwork. Three policy/intensity tests and three navigation tests passed; preview recordings are in `screenshots/motion/`. No TestFlight upload yet for this animation pass; uploaded build 4 remains the component-library UX build.
+
 ## September 8 component-library UX pass
 
 Source changes after TestFlight build 3 reuse the original exported component library. Capture is now camera-first with readable tips and a privacy link. `CarnivalPage`/`CarnivalSection` provide shared scrollable structure for Capture, Settings, and Insights. Settings has grouped actions and duplicate-request protection; Insights links to its source reading and offers an empty-state CTA. Rejection → Photos opens the picker directly. Shared rows adapt at accessibility sizes, Back uses 44-point targets, and nav honors Reduce Motion. Sharing now distinguishes saving, success, and failure. History includes reading times. See `REDESIGN.md` and `screenshots/component-ux/`.

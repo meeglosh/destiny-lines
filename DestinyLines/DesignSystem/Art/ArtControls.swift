@@ -58,6 +58,7 @@ struct ArtButton: View {
             Image(style.assetName)
                 .resizable()
                 .scaledToFit()
+                .overlay { AmbientArtwork(asset: style.assetName, enabled: enabled) }
                 .overlay(
                     GeometryReader { proxy in
                         Text(title)
@@ -331,6 +332,7 @@ struct ArtNavBar: View {
                 Image("nav_active")
                     .resizable()
                     .frame(width: plateWidth, height: plateHeight)
+                    .overlay { AmbientArtwork(asset: "nav_active") }
                     .offset(
                         x: itemWidth * (CGFloat(selectedIndex) - CGFloat(items.count - 1) / 2),
                         y: topInset
