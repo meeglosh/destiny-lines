@@ -20,8 +20,8 @@ struct DestinyLinesApp: App {
 
                     // Mirror entitlement to the server whenever StoreKit reports it (§7.8).
                     store.mirrorEntitlement = { jws in
-                        guard SupabaseConfig.isConfigured else { return }
-                        try? await SupabaseService.shared.verifySubscription(jws: jws)
+                        guard APIConfig.isConfigured else { return }
+                        try? await APIClient.shared.verifySubscription(jws: jws)
                     }
                     await store.refreshEntitlement()
                 }

@@ -39,3 +39,8 @@ node_modules/
 
 # Calibration set — photographs of people's hands. Never commit these (§6.2a).
 calibration/
+
+# Cloudflare Workers
+workers/node_modules/
+workers/.wrangler/
+workers/.dev.vars

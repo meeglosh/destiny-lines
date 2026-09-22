@@ -6,21 +6,21 @@ import Testing
 struct CalibrationTests {
 
     /// The two threshold files are written by one sweep, so they must agree. If they
-    /// ever diverge, the app and the server are enforcing different gates.
-    @Test func swiftAndEdgeFunctionThresholdsAgree() throws {
+    /// ever diverge, the app and the Worker are enforcing different gates.
+    @Test func swiftAndWorkerThresholdsAgree() throws {
         let repo = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let ts = repo.appending(path: "supabase/functions/_shared/thresholds.ts")
+        let ts = repo.appending(path: "workers/src/lib/thresholds.ts")
 
         let source = try String(contentsOf: ts, encoding: .utf8)
         let pattern = /GATE3_CONFIDENCE_THRESHOLD\s*=\s*([0-9.]+)/
         let match = try #require(source.firstMatch(of: pattern))
-        let edgeValue = try #require(Double(match.1))
+        let workerValue = try #require(Double(match.1))
 
         #expect(
-            abs(edgeValue - GateThresholds.gate3Confidence) < 0.0001,
-            "Gate 3 threshold differs between Swift (\(GateThresholds.gate3Confidence)) and the Edge Function (\(edgeValue))"
+            abs(workerValue - GateThresholds.gate3Confidence) < 0.0001,
+            "Gate 3 threshold differs between Swift (\(GateThresholds.gate3Confidence)) and the Worker (\(workerValue))"
         )
     }
 

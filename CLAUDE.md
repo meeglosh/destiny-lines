@@ -8,8 +8,8 @@ Native iOS palm-reading app. User photographs their palm, a server-side pipeline
 
 Read these before writing any code. Violating them is worse than shipping slowly.
 
-1. **No secrets in the app binary.** The OpenAI API key, the R2 access keys, and the Supabase `service_role` key must never appear in Swift source, `Info.plist`, `.xcconfig`, or the asset catalog. They live only in Supabase Edge Function secrets. The app ships only the Supabase project URL and the `anon` public key, which are safe by design because Row Level Security enforces access.
-2. **The app never talks to OpenAI or R2 directly.** All of it goes through Supabase Edge Functions.
+1. **No secrets in the app binary.** The OpenAI API key, the R2 access keys, the Neon connection string, and `JWT_SECRET` must never appear in Swift source, `Info.plist`, `.xcconfig`, or the asset catalog. They live only in Cloudflare Worker secrets. The app ships only the Worker's public URL and holds no API credential at all: its identity is issued at runtime by `/auth/anonymous` and kept in the Keychain.
+2. **The app never talks to OpenAI, R2, or the database directly.** All of it goes through the Cloudflare Worker.
 3. **Never commit** `.env`, `*.p8`, `*.p12`, `*.mobileprovision`, or `GoogleService-Info.plist`-style credential files. Check `.gitignore` before your first commit.
 4. **The palm photo is never stored.** Delete the R2 object in a `finally` block on every exit path. Never log the image URL. Never write it to the device photo library or app storage. The app tells users this in its own UI, so it must be literally true. See §6.1.
 5. **Nothing that is not a palm reaches the reading model.** Three gates, all mandatory: on-device hand detection, server-side safety moderation, and a cheap palm classifier. See §6.2. A rejection must never consume the user's free reading.
@@ -25,7 +25,7 @@ Read these before writing any code. Violating them is worse than shipping slowly
 - Brand new project, no application code yet.
 - Xcode project shell exists (SwiftUI, iOS 17 minimum, target `DestinyLines`).
 - High-fidelity design comps are in `/img`. These are the source of truth for visual design.
-- Supabase project, Cloudflare R2 bucket, and OpenAI API key already exist. Credentials will be supplied by the owner; do not invent placeholder values that look real.
+- Neon Postgres project, Cloudflare account (Workers + R2 bucket), and OpenAI API key already exist. Credentials will be supplied by the owner; do not invent placeholder values that look real. Setup steps are in `workers/SETUP.md`.
 - **No Apple Developer Program membership yet.** Consequences you must design around:
   - You can build and run on the simulator, and on a physical device with a free 7-day provisioning profile.
   - You **cannot** test real StoreKit sandbox purchases. Use a local **StoreKit Configuration File** (`Products.storekit`) so purchase flows are fully testable in the simulator. Wire the code so switching to the real App Store requires no code changes, only removing the scheme's StoreKit config override.
@@ -40,9 +40,9 @@ Read these before writing any code. Violating them is worse than shipping slowly
 | UI | SwiftUI, iOS 17.0 minimum |
 | Architecture | MVVM with `@Observable` view models, one per screen |
 | Concurrency | Swift Concurrency (`async`/`await`). No completion handlers, no Combine. |
-| Auth | Supabase Auth, **anonymous sign-in** on first launch |
-| Database | Supabase Postgres with Row Level Security on every table |
-| Backend logic | Supabase Edge Functions (Deno, TypeScript) |
+| Auth | Worker-issued **anonymous identity** on first launch: device secret in the iOS Keychain, short-lived HS256 JWT per session |
+| Database | Neon Postgres, reached only from the Worker |
+| Backend logic | Cloudflare Workers (TypeScript) |
 | Image storage | Cloudflare R2, ephemeral, presigned URLs only |
 | AI | OpenAI vision-capable chat model, called server-side, structured JSON output |
 | Payments | StoreKit 2, direct, no third-party SDK |
@@ -54,7 +54,7 @@ Read these before writing any code. Violating them is worse than shipping slowly
 
 Swift Package Manager only. Approved:
 
-- `supabase-swift` (Supabase official)
+None. The app talks to the Worker over `URLSession` and stores its identity with `Security.framework`; both are first-party.
 
 That is the entire list. StoreKit, PhotosUI, AVFoundation, and `ImageRenderer` are all first-party. Do not add RevenueCat, Alamofire, SnapKit, Lottie, or an analytics SDK without asking.
 
@@ -83,7 +83,7 @@ That is the entire list. StoreKit, PhotosUI, AVFoundation, and `ImageRenderer` a
 │   │   ├── Paywall/
 │   │   └── Settings/
 │   ├── Core/
-│   │   ├── Networking/             # SupabaseClient wrapper, API calls
+│   │   ├── Networking/             # APIClient, APIConfig, Keychain identity
 │   │   ├── Models/                 # Reading, PalmLine, Timeline, Entitlement
 │   │   ├── Store/                  # StoreKit 2 manager
 │   │   └── Persistence/            # local cache of readings
@@ -96,12 +96,15 @@ That is the entire list. StoreKit, PhotosUI, AVFoundation, and `ImageRenderer` a
 │   │   └── Products.storekit
 │   └── Info.plist
 ├── DestinyLinesTests/
-└── supabase/
-    ├── functions/
-    │   ├── request-upload/
-    │   ├── analyze-palm/
-    │   └── verify-subscription/
-    └── migrations/
+├── db/
+│   └── schema.sql                  # Neon schema, applied with psql
+└── workers/                        # Cloudflare Worker (the whole backend)
+    ├── wrangler.toml
+    ├── SETUP.md
+    └── src/
+        ├── index.ts                # router
+        ├── lib/                    # auth (JWT), db, r2, gate3, thresholds
+        └── routes/                 # one file per endpoint
 ```
 
 ---
@@ -111,7 +114,7 @@ That is the entire list. StoreKit, PhotosUI, AVFoundation, and `ImageRenderer` a
 This is the core flow. Build it end to end before polishing UI. Note that there are **three gates** before any expensive call happens, described in §6.2.
 
 ```
-iOS app                    Edge Function          R2         Moderation      OpenAI
+iOS app                      Worker              R2         Moderation      OpenAI
    |                            |                  |              |             |
 [GATE 1: on-device hand detection — non-hands never leave the phone]
    |                            |                  |              |             |
@@ -229,7 +232,7 @@ Gate 2 has no threshold to set. The moderation endpoint returns its own verdict.
 
 ### 6.4 `request-upload` function
 
-- Requires a valid Supabase JWT. Reject unauthenticated requests.
+- Requires a valid session JWT (`Authorization: Bearer`). Reject unauthenticated requests.
 - Rate limit: max 5 upload URLs per user per hour, and enforce the moderation cooldown here. Return HTTP 429 with a friendly in-character message.
 - Object key format: `palms/{user_id}/{uuid}.jpg`. Presigned PUT expires in 5 minutes.
 
@@ -327,7 +330,7 @@ Gate 3 is the `gpt-5.4-nano` palm classifier from §6.2: a `detail: "low"` image
 
 The shape of the number matters more than the number: **output tokens are roughly 80% of the cost.** The image is real but it is not the driver. This is why the fair-use ceiling and the output token cap in §7.5 target output, and why prompt caching on the static prefix is a nice-to-have rather than a lever.
 
-**Use `gpt-5.4-mini` as the default.** Bake it off against `gpt-5.6-luna` and `gpt-5.4` on 20 real palm photos before committing. Keep the model name as one constant in the Edge Function.
+**Use `gpt-5.4-mini` as the default.** Bake it off against `gpt-5.6-luna` and `gpt-5.4` on 20 real palm photos before committing. Keep the model name as one constant in the Worker.
 
 ### 7.1a The resolution trap
 
@@ -346,7 +349,7 @@ Two mandatory mitigations, both of them:
 
 On `gpt-5.4-mini` the damage is capped, because `high` enforces a 1,536-patch budget and resizes to fit, so a full-res photo bills at 1,536 x 1.62 = 2,488 tokens rather than unbounded. That cap is a safety net that the GPT-5.6 family does not give you. It is not a reason to skip the client-side downscale.
 
-R2, Supabase, and bandwidth remain negligible. R2 charges no egress and the objects live for seconds.
+R2, Neon, Workers, and bandwidth remain negligible. R2 charges no egress and the objects live for seconds.
 
 ### 7.2 Apple's cut
 
@@ -437,7 +440,7 @@ At `gpt-5.4-mini`, a monthly subscriber doing a realistic 8 readings per month c
 - Run a `Transaction.updates` listener for the app's lifetime to catch renewals, refunds, and Ask-to-Buy approvals.
 - Derive entitlement from `Transaction.currentEntitlements` on launch and on every foreground.
 - **Restore Purchases** is required on the paywall. Call `AppStore.sync()`.
-- Mirror entitlement to Supabase: POST the signed transaction JWS to `verify-subscription`, which validates it and updates `profiles.subscription_status`, `subscription_expires_at`, and `original_transaction_id`. Server-side entitlement is what `analyze-palm` enforces; the paywall UI is only a convenience.
+- Mirror entitlement to the server: POST the signed transaction JWS to `verify-subscription`, which validates it and updates `profiles.subscription_status`, `subscription_expires_at`, and `original_transaction_id`. Server-side entitlement is what `analyze-palm` enforces; the paywall UI is only a convenience.
 - Add an App Store Server Notifications V2 webhook so cancellations, refunds, and billing failures propagate without the app opening.
 - **Fail open toward the paying customer.** If the server cannot confirm entitlement but StoreKit says the user is subscribed, allow the reading and reconcile later.
 - Until the Apple Developer Program enrollment completes, drive everything from a local `Products.storekit` configuration file so purchase flows are fully testable in the simulator. Switching to the real App Store must require zero code changes, only removing the scheme's StoreKit config override.
@@ -446,8 +449,9 @@ At `gpt-5.4-mini`, a monthly subscriber doing a realistic 8 readings per month c
 
 ```sql
 -- profiles
-id                     uuid primary key references auth.users(id) on delete cascade
+id                     uuid primary key default gen_random_uuid()
 created_at             timestamptz default now()
+device_secret_hash     text not null                 -- SHA-256 of the Keychain device secret
 free_readings_used     int  default 0 not null
 subscription_status    text default 'none' not null  -- none | trial | active | expired
 subscription_expires_at timestamptz
@@ -483,7 +487,7 @@ tier        text not null              -- free | premium
 content     jsonb not null             -- the reading JSON from §6
 ```
 
-Enable RLS on both. Policy on each: `auth.uid() = id` / `auth.uid() = user_id` for select. Inserts and updates happen only via Edge Functions using the service role. The client must never be able to write `free_readings_used` or `subscription_status`.
+No RLS. The client holds no database credential — every read and write goes through an authenticated Worker that scopes rows to the JWT subject, so there is no direct connection for a policy to guard. The client must never be able to write `free_readings_used` or `subscription_status`, and with no client-side database access it cannot.
 
 Indexes: `readings (user_id, created_at desc)`, `usage_events (user_id, created_at desc)`, `moderation_events (user_id, created_at desc)`.
 
@@ -561,10 +565,14 @@ xcrun simctl install booted "$(xcodebuild -scheme DestinyLines -showBuildSetting
 xcrun simctl launch booted com.yourname.destinylines
 xcrun simctl io booted screenshot /tmp/shot.png
 
-# edge functions
-supabase functions serve
-supabase functions deploy analyze-palm
-supabase secrets set OPENAI_API_KEY=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_ACCOUNT_ID=... R2_BUCKET=...
+# worker (from workers/) — full setup in workers/SETUP.md
+npm run typecheck
+npx wrangler dev                 # local, http://localhost:8787
+npx wrangler deploy
+npx wrangler secret put OPENAI_API_KEY   # also DATABASE_URL, JWT_SECRET, R2_*
+
+# database
+psql "$DATABASE_URL" -f db/schema.sql
 ```
 
 Warnings are errors in spirit. Do not leave `// TODO` where a real implementation is expected; if something is blocked, stop and say what is blocking it.
@@ -575,9 +583,9 @@ Warnings are errors in spirit. Do not leave `// TODO` where a real implementatio
 
 1. XcodeGen setup, `project.yml`, verified headless build, `.gitignore`.
 2. Design system: theme, typography, the six core components. Screenshot against the comps.
-3. Supabase client wrapper, anonymous auth, `profiles` row creation on first launch.
-4. Database migrations and RLS policies.
-5. `request-upload` and `analyze-palm` Edge Functions, including all three moderation gates and the `finally` delete, tested with `curl` before any UI touches them. Write the two deletion integration tests from §6.1 here.
+3. `APIClient` wrapper, anonymous auth, `profiles` row creation on first launch.
+4. Neon schema (`db/schema.sql`).
+5. `request-upload` and `analyze-palm` Worker routes, including all three moderation gates and the `finally` delete, tested with `curl` before any UI touches them. Write the two deletion integration tests from §6.1 here.
 6. Capture flow: source picker, camera with align overlay, Gate 1 on-device hand detection, downscale to 1024px long edge, EXIF strip, upload.
 6a. Rejection state and the reason-to-copy mapping.
 6b. Threshold calibration harness: a script that runs both gates over the labeled set and emits the precision/recall sweep. Constants get committed with their provenance. See §6.2a.

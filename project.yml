@@ -7,11 +7,6 @@ options:
   # XcodeGen can't put the StoreKit config on the scheme's TestAction; see the script.
   postGenCommand: ./Scripts/patch-scheme-storekit.sh
 
-packages:
-  Supabase:
-    url: https://github.com/supabase/supabase-swift
-    from: 2.0.0
-
 targets:
   DestinyLines:
     type: application
@@ -21,9 +16,6 @@ targets:
       - path: DestinyLines
     resources:
       - path: DestinyLines/Resources
-    dependencies:
-      - package: Supabase
-        product: Supabase
     info:
       path: DestinyLines/Info.plist
       properties:

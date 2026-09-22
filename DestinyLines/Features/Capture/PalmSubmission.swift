@@ -43,8 +43,8 @@ final class PalmSubmission {
 
         state = .uploading
         do {
-            let slot = try await SupabaseService.shared.requestUploadSlot()
-            try await SupabaseService.shared.upload(jpegData: jpeg, to: slot.uploadURL)
+            let slot = try await APIClient.shared.requestUploadSlot()
+            try await APIClient.shared.upload(jpegData: jpeg, to: slot.uploadURL)
             state = .idle
             return .analyzing(objectKey: slot.objectKey)
         } catch PipelineError.rateLimited {

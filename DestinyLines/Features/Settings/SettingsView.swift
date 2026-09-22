@@ -85,7 +85,7 @@ struct SettingsView: View {
         isDeleting = true
         defer { isDeleting = false }
         do {
-            try await SupabaseService.shared.deleteAccount()
+            try await APIClient.shared.deleteAccount()
             readingStore.removeAll()
             appState.tab = .home
             appState.phase = .launching

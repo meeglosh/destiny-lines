@@ -1,5 +1,57 @@
 # HANDOFF — Destiny Lines session state
 
+## September 22 backend migration — Supabase to Neon + Cloudflare Workers
+
+The owner moved off Supabase because the free tier pauses an idle project after 7 days
+and needs a manual restore. The whole backend now runs on Neon Postgres behind a single
+Cloudflare Worker; Neon scales to zero after 5 minutes but wakes automatically in ~500ms,
+so there is nothing to restore by hand.
+
+**Not yet live.** The code is written, typechecks, bundles and builds, but nothing is
+deployed and the app still points at a placeholder URL. `workers/SETUP.md` is the
+checklist: create the Neon project, apply `db/schema.sql`, set seven Worker secrets,
+confirm the R2 bucket name, `wrangler deploy`, then paste the deployed URL into
+`APIConfig.baseURL`. Steps 1-3 need credentials only the owner has.
+
+What changed:
+
+- `supabase/` is gone. `workers/` holds the entire backend: one Worker, a router, and one
+  file per route. `db/schema.sql` replaces the migration.
+- **Auth is now ours.** Supabase Auth is replaced by `/auth/anonymous` and `/auth/token`.
+  First launch mints a `profiles` row plus a 256-bit device secret; the app keeps
+  `{userId, deviceSecret}` in the iOS Keychain and trades it for a 1-hour HS256 JWT.
+  Only the SHA-256 of the secret is stored, so a database leak is not replayable.
+  `workers/test/auth.test.mjs` (`npm test`) covers forgery, `alg:none`, and expiry.
+- **Neon Managed Better Auth was evaluated and rejected.** It went GA on 17 September
+  2026, but its docs state standalone frontend + backend architectures are unsupported
+  (exactly this shape), the anonymous plugin is not listed as supported or planned, and
+  it targets web frameworks with cookie sessions and no Swift client. Revisit only if
+  all three change.
+- **No RLS, by design.** The client no longer holds a database credential, so there is no
+  direct connection for a policy to guard; `GET /readings` replaces the client's direct
+  table read and scopes rows to the JWT subject.
+- **The §6.1 delete got stronger.** `analyze-palm`'s `finally` now uses the native R2
+  binding instead of presigning a DELETE and fetching it, removing the signing and
+  network failure modes from the one path that must not fail.
+- **Two latent bugs fixed in the port.** The moderation cooldown fired at 2 strikes rather
+  than the 3 CLAUDE.md §6.2 specifies (the current event was counted twice), and
+  `usage_events` inserts were fire-and-forget, which silently drops cost rows on Workers
+  because pending promises are cancelled once a response returns. Both corrected, with
+  comments at the sites.
+- `free_readings_used` and `moderation_strikes` increments are now single atomic
+  statements; the Supabase versions read then wrote back and could lose a concurrent
+  increment.
+- Swift: `SupabaseService`/`SupabaseConfig` replaced by `APIClient` (an `actor`, since it
+  now owns token state), `APIConfig`, and `IdentityStore`. The `supabase-swift` package
+  is dropped, so the app ships **no third-party dependencies at all** (CLAUDE.md §4
+  updated). All six call sites kept their method names.
+- Calibration scripts, `GateThresholds.swift`, `CalibrationTests`, and CLAUDE.md all
+  repointed to `workers/src/lib/thresholds.ts`.
+
+Existing TestFlight testers start clean: their Keychain has no entry under the new
+service name, so they mint a fresh anonymous identity on next launch and lose saved
+readings. That was the owner's explicit choice, and no purchases exist yet to strand.
+
 ## September 8 ambient animation pass (after TestFlight build 4)
 
 Added shared `AmbientArtwork` Canvas lighting for `bg_home`, `bg_frame`, `btn_primary`, `btn_ornate`, and `nav_active`. Bulbs use measured normalized coordinates, independent gentle intensity curves, and warm halos. Home's CTA has a slow surrounding glow; its crystal ball has a soft core and five small moving sparks. Reduce Motion disables the new effects; background/offscreen views pause; Low Power Mode reduces refresh frequency. The overlay is noninteractive and excludes live-camera artwork. Three policy/intensity tests and three navigation tests passed; preview recordings are in `screenshots/motion/`. No TestFlight upload yet for this animation pass; uploaded build 4 remains the component-library UX build.
@@ -28,20 +80,28 @@ Last updated: 2026-08-25 (after commit `dec691c`). Read alongside `CLAUDE.md` (t
 
 ## Where things stand
 
-- **App is feature-complete for beta**: full pipeline (capture → gates → reading), history, share card, paywall UI, settings, global nav. Backend (Supabase Edge Functions + R2 + OpenAI) is deployed and verified end-to-end.
+- **App is feature-complete for beta**: full pipeline (capture → gates → reading), history, share card, paywall UI, settings, global nav. The backend was rewritten on 22 September 2026 for Neon + Cloudflare Workers and is **not deployed yet** — see the migration entry at the top of this file. The retired Supabase stack was deployed and verified end-to-end; the new one has not been exercised against live credentials.
 - **App Store account**: migrated to **GAPCO Limited Liability Company** — team `XM2SC5YZ8C`, bundle `com.destiny-lines.app` (commit `548a4ea`). Build numbering restarted at **1** on the new app record; build 1 was uploaded to TestFlight under GAPCO. The earlier Kenzora Games identifiers (`7K9WY5T49S`, `com.kenzoragames.Destiny-Lines`, builds 1–16) are historical.
 - **UI consistency overhaul landed** (`dec691c`): all screens share one layout rule (per-asset baked-margin registry `ArtInsets.measured` in `ArtScreen.swift`; content width-fill, top-pinned via `ArtLayout.standardFrame`), nav bar flush to the physical bottom on all 5 tabs, READ is a resting Capture tab, back/close buttons at one fixed position via `ArtChrome`, Share/Reading-overview/Capture scroll instead of clipping, share insight rows re-paired to their icon wells, paywall full-bleeds its foot, and camera captures now crop to the viewfinder region (WYSIWYG) before Gate 1.
 - **Tests**: full suite green (iPhone 17 destination). Local StoreKit testing is **broken at the toolchain level** on this machine (proven with a from-scratch control project) — `StoreManagerTests` is `.disabled` with evidence in comments; purchase UI tests self-skip. Not fixable locally.
 
 ## Open items (in rough priority order)
 
-1. **TestFlight authentication resolved.** GAPCO API key `AuthKey_9P25T9UA6L.p8` is in `~/.appstoreconnect/private_keys/`; the owner supplied issuer ID `b24f8676-542c-4f39-93de-7f011745a5f0`. Use these with `xcodebuild -exportArchive -allowProvisioningUpdates` and the `-authenticationKeyPath`, `-authenticationKeyID`, and `-authenticationKeyIssuerID` arguments. ExportOptions destination `upload` both exports and uploads, so do not upload again with altool. Xcode account-based export failed; API-key authentication refreshed signing and succeeded. Never commit the private key. Do not use old Kenzora key `657V374P5H`.
-2. **Subscriptions not yet created in App Store Connect** (owner task). Until then, purchases can't be tested anywhere (local StoreKit is broken, sandbox needs ASC products). Product IDs are in the constants file per CLAUDE.md §7.6.
-3. **Art re-exports needed (owner/Photoshop)**: `bg_capture`, `bg_reading`, `bg_share`, `bg_paywall` have circular button wells baked in that now show as faint ghost rings near the standardized chrome. `bg_history`, `bg_list`, `bg_message` imagesets are unreferenced (delete or repurpose). After any re-export, re-measure margins and update `ArtInsets.measured` (method documented at the registry).
-4. **Device test of the camera flow**: the viewfinder WYSIWYG crop fix (`ImageProcessor.crop(_:toAspect:)`, `PalmSubmission.submit(_:croppedToAspect:)`) can't be exercised in the simulator (no live camera). Verify on hardware once a GAPCO build is on TestFlight.
-5. **`FREE_TIER_CEILING = 20`** in `supabase/functions/analyze-palm/index.ts` is a TEMPORARY beta override — **revert to 1 before public launch** (CLAUDE.md §6.5).
-6. **Accessibility + Dynamic Type pass** (CLAUDE.md §13 step 14) — not started.
-7. **Gate 1/Gate 3 threshold calibration** blocked on the owner's 200+ labeled photo set (CLAUDE.md §6.2a).
+1. **Deploy the new backend.** `workers/SETUP.md`, steps 1-7. Nothing else on this list
+   can be tested end-to-end until the Worker is live and `APIConfig.baseURL` points at it.
+   Steps 1-3 need owner credentials (Neon account, connection string, secrets).
+2. **Retire the Supabase project** once the Worker is live and verified. Its URL and
+   publishable key are in git history (`DestinyLines/Core/Networking/SupabaseConfig.swift`,
+   removed 22 September 2026). The publishable key is public by design and RLS scoped it,
+   so this is teardown rather than a leak — but leaving a paused project holding real user
+   rows is worth avoiding. Delete the project, do not merely pause it.
+3. **TestFlight authentication resolved.** GAPCO API key `AuthKey_9P25T9UA6L.p8` is in `~/.appstoreconnect/private_keys/`; the owner supplied issuer ID `b24f8676-542c-4f39-93de-7f011745a5f0`. Use these with `xcodebuild -exportArchive -allowProvisioningUpdates` and the `-authenticationKeyPath`, `-authenticationKeyID`, and `-authenticationKeyIssuerID` arguments. ExportOptions destination `upload` both exports and uploads, so do not upload again with altool. Xcode account-based export failed; API-key authentication refreshed signing and succeeded. Never commit the private key. Do not use old Kenzora key `657V374P5H`.
+4. **Subscriptions not yet created in App Store Connect** (owner task). Until then, purchases can't be tested anywhere (local StoreKit is broken, sandbox needs ASC products). Product IDs are in the constants file per CLAUDE.md §7.6.
+5. **Art re-exports needed (owner/Photoshop)**: `bg_capture`, `bg_reading`, `bg_share`, `bg_paywall` have circular button wells baked in that now show as faint ghost rings near the standardized chrome. `bg_history`, `bg_list`, `bg_message` imagesets are unreferenced (delete or repurpose). After any re-export, re-measure margins and update `ArtInsets.measured` (method documented at the registry).
+6. **Device test of the camera flow**: the viewfinder WYSIWYG crop fix (`ImageProcessor.crop(_:toAspect:)`, `PalmSubmission.submit(_:croppedToAspect:)`) can't be exercised in the simulator (no live camera). Verify on hardware once a GAPCO build is on TestFlight.
+7. **`FREE_TIER_CEILING = 20`** in `workers/src/routes/analyzePalm.ts` is a TEMPORARY beta override — **revert to 1 before public launch** (CLAUDE.md §6.5).
+8. **Accessibility + Dynamic Type pass** (CLAUDE.md §13 step 14) — not started.
+9. **Gate 1/Gate 3 threshold calibration** blocked on the owner's 200+ labeled photo set (CLAUDE.md §6.2a).
 
 ## Working conventions (established, follow these)
 

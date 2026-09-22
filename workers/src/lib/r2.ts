@@ -1,12 +1,20 @@
-// Minimal AWS SigV4 presigner for Cloudflare R2 (S3-compatible), Web Crypto only.
-// Presigned URLs expire in 5 minutes (CLAUDE.md §6.1.3).
+// R2 access. Two mechanisms, deliberately:
+//
+//   presignR2()      SigV4 URLs for parties that are not this Worker — the device's
+//                    direct PUT, and the GET that OpenAI fetches. Expire in 5 minutes
+//                    (CLAUDE.md §6.1.3).
+//   deleteObject()   the native binding, used by analyze-palm's `finally`. The retired
+//                    Deno version presigned a DELETE and fetched it, so the one delete
+//                    §6.1.1 requires to be airtight depended on a signed URL and an
+//                    outbound request. The binding removes both failure modes.
+import type { Env } from "./env.ts";
 
 const encoder = new TextEncoder();
 
 async function hmac(key: ArrayBuffer | Uint8Array, data: string): Promise<ArrayBuffer> {
   const cryptoKey = await crypto.subtle.importKey(
     "raw",
-    key instanceof Uint8Array ? key as unknown as ArrayBuffer : key,
+    key as BufferSource,
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -16,7 +24,7 @@ async function hmac(key: ArrayBuffer | Uint8Array, data: string): Promise<ArrayB
 
 async function sha256Hex(data: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(data));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return toHex(digest);
 }
 
 function toHex(buffer: ArrayBuffer): string {
@@ -30,21 +38,23 @@ export interface R2Config {
   bucket: string;
 }
 
-export function r2ConfigFromEnv(): R2Config {
-  const accountId = Deno.env.get("R2_ACCOUNT_ID");
-  const accessKeyId = Deno.env.get("R2_ACCESS_KEY_ID");
-  const secretAccessKey = Deno.env.get("R2_SECRET_ACCESS_KEY");
-  const bucket = Deno.env.get("R2_BUCKET");
-  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
+export function r2ConfigFromEnv(env: Env): R2Config {
+  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET } = env;
+  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET) {
     throw new Error("R2 secrets not configured");
   }
-  return { accountId, accessKeyId, secretAccessKey, bucket };
+  return {
+    accountId: R2_ACCOUNT_ID,
+    accessKeyId: R2_ACCESS_KEY_ID,
+    secretAccessKey: R2_SECRET_ACCESS_KEY,
+    bucket: R2_BUCKET,
+  };
 }
 
-/// Presign a GET/PUT/DELETE for `key`, valid for `expiresSeconds`.
+/// Presign a GET or PUT for `key`, valid for `expiresSeconds`.
 export async function presignR2(
   config: R2Config,
-  method: "GET" | "PUT" | "DELETE",
+  method: "GET" | "PUT",
   key: string,
   expiresSeconds = 300,
 ): Promise<string> {
@@ -95,12 +105,14 @@ export async function presignR2(
   return `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
 
-/// Delete an object immediately. Used by analyze-palm's finally block (§6.1.1).
-export async function deleteR2Object(config: R2Config, key: string): Promise<void> {
-  const url = await presignR2(config, "DELETE", key, 60);
-  const response = await fetch(url, { method: "DELETE" });
-  // 204 on success, 404 if already gone — both acceptable end states.
-  if (!response.ok && response.status !== 404) {
-    console.error(`R2 delete failed for key with status ${response.status}`);
+/// Delete an object via the bucket binding. Used by analyze-palm's finally block (§6.1.1).
+/// Never throws: a failure here must not mask the response the user is waiting on, and
+/// the bucket lifecycle rule is the backstop.
+export async function deleteObject(env: Env, key: string): Promise<void> {
+  try {
+    await env.PALMS.delete(key);
+  } catch (error) {
+    // Log the key only, never a URL (§6.1.4).
+    console.error(`R2 delete failed for ${key}:`, error instanceof Error ? error.message : "unknown");
   }
 }

@@ -5,7 +5,7 @@ Runs the production palm classifier over a folder of images and records the RAW
 confidence for each, not a pass/fail verdict, so one API pass supports the whole
 threshold sweep.
 
-The model, prompt, and schema are parsed out of supabase/functions/_shared/gate3.ts
+The model, prompt, and schema are parsed out of workers/src/lib/gate3.ts
 rather than duplicated here. If that parse fails this script aborts: measuring a
 threshold against a prompt that differs from production would produce a number that
 looks calibrated and isn't.
@@ -31,7 +31,7 @@ import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-GATE3_TS = REPO / "supabase" / "functions" / "_shared" / "gate3.ts"
+GATE3_TS = REPO / "workers" / "src" / "lib" / "gate3.ts"
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".heic"}
 

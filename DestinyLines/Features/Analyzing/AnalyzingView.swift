@@ -116,7 +116,7 @@ struct AnalyzingView: View {
     private func analyze() async {
         do {
             let content = try await withTimeout(seconds: 60) {
-                try await SupabaseService.shared.analyzePalm(objectKey: objectKey)
+                try await APIClient.shared.analyzePalm(objectKey: objectKey)
             }
             let reading = Reading(id: UUID(), createdAt: .now, tier: content.tier, content: content)
             readingStore.add(reading)

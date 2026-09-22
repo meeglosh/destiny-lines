@@ -25,7 +25,7 @@ enum StoreError: LocalizedError {
 /// StoreKit 2 wrapper. Owns product loading, purchasing, and the local view of entitlement.
 ///
 /// Entitlement shown here is a convenience for the UI. `analyze-palm` enforces entitlement
-/// server-side (CLAUDE.md §6.5), and this type mirrors transactions up to Supabase so the
+/// server-side (CLAUDE.md §6.5), and this type mirrors transactions up to the API so the
 /// server has something to enforce against.
 @Observable
 @MainActor
@@ -36,7 +36,7 @@ final class StoreManager {
 
     /// Called with the signed transaction JWS whenever entitlement changes, so it can be
     /// POSTed to the `verify-subscription` Edge Function. Set by the app layer once the
-    /// Supabase client exists; unset until then, which leaves the local entitlement intact.
+    /// API client exists; unset until then, which leaves the local entitlement intact.
     var mirrorEntitlement: ((String) async -> Void)?
 
     private var updatesTask: Task<Void, Never>?

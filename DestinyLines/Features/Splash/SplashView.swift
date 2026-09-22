@@ -37,7 +37,7 @@ struct SplashView: View {
         // Sign-in runs alongside the floor, so a slow network can extend the splash but
         // a fast one can never cut it short.
         async let floor: Void = { try? await Task.sleep(for: Self.minimumDisplay) }()
-        async let session: Void = { try? await SupabaseService.shared.ensureSession() }()
+        async let session: Void = { try? await APIClient.shared.ensureSession() }()
         _ = await (floor, session)
 
         withAnimation(.easeOut(duration: 0.2)) { progress = 1 }

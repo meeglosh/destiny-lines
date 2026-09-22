@@ -1,0 +1,26 @@
+name = "destiny-lines-api"
+main = "src/index.ts"
+compatibility_date = "2026-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+# The palm bucket, bound natively. analyze-palm's `finally` delete uses this binding
+# rather than a presigned DELETE: no signing, no round trip, no network failure mode on
+# the one path CLAUDE.md §6.1.1 requires to be airtight.
+#
+# SETUP: set bucket_name to your existing R2 palm bucket (see SETUP.md step 4).
+[[r2_buckets]]
+binding = "PALMS"
+bucket_name = "destiny-lines-palms"
+
+[observability]
+enabled = true
+
+# Secrets (set with `wrangler secret put`, never committed) — see SETUP.md:
+#   DATABASE_URL           Neon pooled connection string
+#   JWT_SECRET             32+ random bytes, base64. Signs anonymous session tokens.
+#   OPENAI_API_KEY
+#   R2_ACCOUNT_ID          Presigning PUT (device upload) and GET (OpenAI fetch) still
+#   R2_ACCESS_KEY_ID       needs S3 credentials; the binding cannot presign for third
+#   R2_SECRET_ACCESS_KEY   parties.
+#   R2_BUCKET
+#   DEV_ACCEPT_UNVERIFIED  "1" in dev only — accepts locally-signed StoreKit JWS.

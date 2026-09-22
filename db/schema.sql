@@ -1,0 +1,76 @@
+-- Destiny Lines schema for Neon Postgres (CLAUDE.md §8).
+--
+-- Differences from the retired Supabase schema, and why:
+--   * No `auth.users` table and no trigger. Identity is owned by the Worker
+--     (`/auth/anonymous`), so `profiles` is the root table and mints its own id.
+--   * No Row Level Security. Under Supabase the iOS client held an anon key and read
+--     `readings` directly, so RLS was the only thing scoping rows. The client now has
+--     no database credential at all — every read goes through an authenticated Worker
+--     that filters by the JWT subject. RLS would protect a connection nobody has.
+--   * `device_secret_hash` replaces Supabase Auth's session storage. See lib/auth.ts.
+--
+-- No table stores an image, an image URL, or an object key (§6.1.4).
+
+-- ---------------------------------------------------------------- profiles
+create table if not exists profiles (
+  id                      uuid primary key default gen_random_uuid(),
+  created_at              timestamptz not null default now(),
+  -- SHA-256 of the device secret held in the iOS Keychain. The secret itself is
+  -- never stored, so a database leak cannot be replayed as a login.
+  device_secret_hash      text not null,
+  free_readings_used      int  not null default 0,
+  subscription_status     text not null default 'none'
+                            check (subscription_status in ('none','trial','active','expired')),
+  subscription_expires_at timestamptz,
+  original_transaction_id text unique,
+  reading_credits         int  not null default 0,  -- only used if Option B ships (§7.6)
+  moderation_strikes      int  not null default 0,
+  cooldown_until          timestamptz
+);
+
+-- ---------------------------------------------------------------- readings
+create table if not exists readings (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  tier       text not null check (tier in ('free','premium')),
+  content    jsonb not null
+);
+
+create index if not exists readings_user_created
+  on readings (user_id, created_at desc);
+
+-- ---------------------------------------------------------------- usage_events
+create table if not exists usage_events (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null references profiles(id) on delete cascade,
+  created_at    timestamptz not null default now(),
+  model         text not null,
+  tier          text not null,
+  input_tokens  int  not null,
+  cached_tokens int  not null default 0,
+  output_tokens int  not null,
+  cost_usd      numeric(10,6) not null
+);
+
+create index if not exists usage_events_user_created
+  on usage_events (user_id, created_at desc);
+
+-- ---------------------------------------------------------------- moderation_events
+-- Never contains the image or its URL (§6.2).
+create table if not exists moderation_events (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  gate       text not null check (gate in ('device','safety','classifier')),
+  outcome    text not null check (outcome in ('passed','rejected')),
+  reason     text
+);
+
+create index if not exists moderation_events_user_created
+  on moderation_events (user_id, created_at desc);
+
+-- request-upload counts recent slot issuances per user; this index serves that probe
+-- and the 24h strike window in recordStrike().
+create index if not exists moderation_events_user_gate_created
+  on moderation_events (user_id, gate, created_at desc);

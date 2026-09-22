@@ -13,7 +13,7 @@ writes the constants files with their provenance.
 
 Without --write it only reports. With --write it regenerates:
     DestinyLines/Core/Calibration/GateThresholds.swift
-    supabase/functions/_shared/thresholds.ts
+    workers/src/lib/thresholds.ts
 
 Objectives (§6.2a step 5) — deliberately asymmetric:
   Gate 1 is PERMISSIVE. A false negative rejects a real palm and loses a user; a false
@@ -35,8 +35,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SWIFT_OUT = REPO / "DestinyLines" / "Core" / "Calibration" / "GateThresholds.swift"
-TS_OUT = REPO / "supabase" / "functions" / "_shared" / "thresholds.ts"
-GATE3_TS = REPO / "supabase" / "functions" / "_shared" / "gate3.ts"
+TS_OUT = REPO / "workers" / "src" / "lib" / "thresholds.ts"
+GATE3_TS = REPO / "workers" / "src" / "lib" / "gate3.ts"
 
 # A stratum this far below overall recall is a fairness failure, not noise (§6.2a).
 FAIRNESS_TOLERANCE = 0.05
@@ -226,7 +226,7 @@ enum GateThresholds {{
     )
 
     /// Gate 3 — server-side palm classifier. Mirrored in
-    /// supabase/functions/_shared/thresholds.ts, which the Edge Function actually reads;
+    /// workers/src/lib/thresholds.ts, which the Edge Function actually reads;
     /// both files are written by the same sweep so they cannot drift.
     static let gate3Confidence: Double = {gate3["threshold"]:.2f}
 
@@ -364,7 +364,7 @@ def main() -> None:
 
     write_constants(gate1_choice, gate3_choice, len(rows), production_model())
     print("\nNext: `xcodegen generate` is not needed, but redeploy the Edge Function:")
-    print("  supabase functions deploy analyze-palm")
+    print("  cd workers && npx wrangler deploy")
 
 
 if __name__ == "__main__":
