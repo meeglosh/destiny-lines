@@ -9,8 +9,20 @@ Everything below is one-time. Steps 1–3 need credentials only you have.
 
 ## 1. Create the Neon project
 
-1. Sign up at <https://neon.com> and create a project (region: US East, to sit near
-   the Cloudflare edge and the R2 bucket).
+1. Sign up at <https://neon.com> and create a project. Region: any US East works
+   (us-east-2/Ohio is fine) — it only affects the Worker-to-Neon hop, since Workers
+   run at the edge and R2 is not region-pinned.
+
+   **Enable the Postgres database only.** Turn every other service off:
+
+   | Service | Setting | Why |
+   |---|---|---|
+   | Postgres database | on | The database |
+   | Object storage | off | Palm photos go to R2, already bound to the Worker |
+   | Functions | off | The backend is the Cloudflare Worker |
+   | AI gateway | off | `analyze-palm` calls OpenAI directly; an extra hop adds latency and a failure mode |
+   | Neon Auth | off | Managed Better Auth — see the note at the end of this file |
+
 2. From the dashboard, copy the **pooled** connection string. It looks like:
    `postgresql://USER:PASSWORD@ep-xxx-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require`
    Use the pooled one, not the direct one — Workers open a connection per request.
