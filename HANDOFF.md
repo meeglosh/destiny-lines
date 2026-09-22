@@ -1,5 +1,34 @@
 # HANDOFF — Destiny Lines session state
 
+## September 22 — TestFlight 1.0 (5), first build on the new backend
+
+Version **1.0 (5)** uploaded to GAPCO App Store Connect on 22 September 2026. Xcode
+reported `Progress 100%: Upload succeeded` and `EXPORT SUCCEEDED`; Apple processing
+was pending at upload completion. The archive was verified as build 5,
+`com.destiny-lines.app`, before export. This is the first build pointing at the
+Cloudflare Worker instead of Supabase.
+
+**What testers should exercise:** capture -> gates -> reading against the live
+backend, and History. Existing testers on build 4 will get a **fresh anonymous
+identity** (new Keychain entry under `app.destiny-lines.identity`) and will not see
+their old readings — that is the intended clean-start, not a bug.
+
+**The reading call is now partly proven.** A test against the app's own stylised hand
+artwork passed Gates 1-3, reached `gpt-5.4-mini`, and came back with the
+`is_palm: false` refusal marker, which the Worker turned into a 422. So the model
+name is valid, OpenAI accepted the JSON schema, the response parsed deterministically,
+the refusal path works, and `usage_events` logged it at $0.001687. What remains
+unexercised is a *successful* reading being stored and rendered — that needs a real
+palm, which is what build 5 is for.
+
+**Gate 3 accepted a stylised illustration**, and only the reading model's refusal
+marker caught it. That is a real false positive at the current provisional threshold
+of 0.75, and a useful data point for the calibration work (§6.2a): the negatives set
+should include drawings and rendered hands, not just photographic non-palms. The
+layered defence worked as designed, but it cost a full reading call to do it.
+
+Total OpenAI spend across all backend verification: **under $0.003**.
+
 ## September 22 backend migration — Supabase to Neon + Cloudflare Workers
 
 The owner moved off Supabase because the free tier pauses an idle project after 7 days
@@ -123,7 +152,7 @@ Last updated: 2026-08-25 (after commit `dec691c`). Read alongside `CLAUDE.md` (t
 5. **Device test of the camera flow, and the first real reading**: the viewfinder WYSIWYG crop fix (`ImageProcessor.crop(_:toAspect:)`, `PalmSubmission.submit(_:croppedToAspect:)`) can't be exercised in the simulator (no live camera). This is also the only way to exercise a real palm through `analyze-palm` and get an actual reading back — the live pipeline has so far only been verified on a rejection path. Verify on hardware once a GAPCO build is on TestFlight.
 6. **`FREE_TIER_CEILING = 20`** in `workers/src/routes/analyzePalm.ts` is a TEMPORARY beta override — **revert to 1 before public launch** (CLAUDE.md §6.5).
 7. **Accessibility + Dynamic Type pass** (CLAUDE.md §13 step 14) — not started.
-8. **Gate 1/Gate 3 threshold calibration** blocked on the owner's 200+ labeled photo set (CLAUDE.md §6.2a).
+8. **Gate 1/Gate 3 threshold calibration** blocked on the owner's 200+ labeled photo set (CLAUDE.md §6.2a). Add drawn/rendered hands to the negatives: on 22 September 2026 Gate 3 passed the app's own hand artwork at the provisional 0.75 threshold, and only the reading model's refusal marker caught it.
 
 ## Working conventions (established, follow these)
 
