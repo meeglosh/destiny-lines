@@ -4,12 +4,10 @@ import Foundation
 /// established at runtime by `/auth/anonymous` and held in the Keychain, and every
 /// privileged operation (OpenAI, R2, entitlement writes) happens inside the Worker
 /// (CLAUDE.md §1).
+///
+/// The Worker lives in the GAPCO Cloudflare account (`db5999b7…`), alongside the
+/// `destiny-lines-palms` R2 bucket it binds. Deployed from `workers/`; see
+/// `workers/SETUP.md`.
 enum APIConfig {
-    /// SETUP: replace with the deployed Worker URL (see workers/SETUP.md step 6).
-    static let baseURL = URL(string: "https://destiny-lines-api.workers.dev")!
-
-    /// True once a real deployment URL is present.
-    static var isConfigured: Bool {
-        baseURL.host?.hasSuffix("workers.dev") == true || baseURL.scheme == "https"
-    }
+    static let baseURL = URL(string: "https://destiny-lines-api.dry-base-037d.workers.dev")!
 }

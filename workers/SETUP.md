@@ -3,7 +3,17 @@
 The backend is one Cloudflare Worker (`workers/`) against a Neon Postgres database.
 It replaces the four Supabase Edge Functions, Supabase Auth, and Supabase Postgres.
 
-Everything below is one-time. Steps 1–3 need credentials only you have.
+## Deployed (22 September 2026)
+
+| | |
+|---|---|
+| Worker | <https://destiny-lines-api.dry-base-037d.workers.dev> |
+| Cloudflare account | GAPCO, `db5999b71924e19f08ef98de6e57677d` |
+| Neon project | `snowy-fog-78994004`, branch `production`, Postgres 18, `aws-us-east-2` |
+| R2 bucket | `destiny-lines-palms` (same Cloudflare account) |
+
+All seven secrets are set and the schema is applied. The steps below are the
+record of how, and what to repeat for a new environment.
 
 ---
 
@@ -72,7 +82,40 @@ Never commit any of these. `JWT_SECRET` is the one to guard hardest: it signs ev
 session token, so rotating it logs every device out (they re-authenticate silently
 from the Keychain, so this is safe to do — it is not destructive).
 
-## 4. Confirm the R2 bucket name
+## 3a. Point wrangler at the right Cloudflare account
+
+**The Worker and the R2 palm bucket must be in the same Cloudflare account** — a
+bucket binding cannot cross accounts. The palm bucket is not in the account
+wrangler authenticates to by default on this machine
+(`info@silverplatteraudio.com`, which holds the unrelated `spastation`/`spasynth`
+buckets).
+
+Do **not** fix this with `wrangler logout && wrangler login`: that replaces the
+machine-wide credential in `~/Library/Preferences/.wrangler/config/default.toml`
+and breaks the other projects using it. Use a scoped API token instead, which
+overrides the stored login per invocation.
+
+1. In the Cloudflare dashboard **of the account that owns the palm bucket**, go to
+   My Profile -> API Tokens -> Create Token -> Custom token, and grant:
+   - Account | Workers Scripts | Edit
+   - Account | Workers R2 Storage | Edit
+   - Account | Account Settings | Read
+2. Write it to `workers/.cf.env` (gitignored, never committed):
+
+   ```
+   export CLOUDFLARE_API_TOKEN=...
+   export CLOUDFLARE_ACCOUNT_ID=...
+   ```
+
+3. Source it before any wrangler command:
+
+   ```bash
+   set -a; . ./.cf.env; set +a
+   npx wrangler whoami        # should now show the bucket's account
+   npx wrangler r2 bucket list
+   ```
+
+## 4. Confirm the R2 bucket and its lifecycle rule
 
 `wrangler.toml` binds `bucket_name = "destiny-lines-palms"`. Check the real name:
 
@@ -81,8 +124,24 @@ npx wrangler r2 bucket list
 ```
 
 If it differs, fix `wrangler.toml` — the binding is what `analyze-palm`'s `finally`
-delete uses, so a wrong name breaks the §6.1 guarantee. Also confirm the lifecycle
-rule expiring `palms/` after 1 hour is still in place (§6.1.2); it is the backstop.
+delete uses, so a wrong name breaks the §6.1 guarantee.
+
+**The lifecycle backstop needs the REST API, not wrangler.** §6.1.2 requires
+`palms/` objects to expire after 1 hour, but `wrangler r2 bucket lifecycle add`
+only offers `--expire-days`, whose floor is 1 day — 24x too wide. R2's own API
+stores the threshold as `maxAge` in *seconds*, so set it directly:
+
+```bash
+curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/destiny-lines-palms/lifecycle" \
+  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"rules":[{"id":"expire-palms","enabled":true,"conditions":{"prefix":"palms/"},
+       "deleteObjectsTransition":{"condition":{"type":"Age","maxAge":3600}}}]}'
+```
+
+This was applied on 22 September 2026; the rule had been sitting at 86400s.
+Verify with the same URL and `-X GET`. Note that `wrangler r2 bucket lifecycle
+list` prints this as "after 1 days" even when it is 3600s, because it rounds to
+its own day-granular vocabulary — trust the API, not that output.
 
 ## 5. Deploy
 
@@ -122,6 +181,14 @@ curl -s -X POST $BASE/auth/token \
 # Authenticated call.
 TOKEN=$(jq -r .accessToken /tmp/identity.json)
 curl -s $BASE/readings -H "Authorization: Bearer $TOKEN"   # {"readings":[]}
+
+# Upload slot, then PUT to the presigned URL (exercises SigV4 + R2 credentials).
+curl -s -X POST $BASE/request-upload -H "Authorization: Bearer $TOKEN"
+
+# NOTE: to inspect the result, `wrangler r2 object get` needs --remote. Without it
+# wrangler reads LOCAL simulated storage and reports "The specified key does not
+# exist" for an object that is really there. This looks exactly like a broken
+# presigner; it is not.
 
 # Rejects a bad secret.
 curl -s -o /dev/null -w '%{http_code}\n' -X POST $BASE/auth/token \

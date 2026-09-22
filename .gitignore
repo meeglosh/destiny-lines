@@ -44,3 +44,4 @@ calibration/
 workers/node_modules/
 workers/.wrangler/
 workers/.dev.vars
+workers/.cf.env*

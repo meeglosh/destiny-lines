@@ -7,11 +7,36 @@ and needs a manual restore. The whole backend now runs on Neon Postgres behind a
 Cloudflare Worker; Neon scales to zero after 5 minutes but wakes automatically in ~500ms,
 so there is nothing to restore by hand.
 
-**Not yet live.** The code is written, typechecks, bundles and builds, but nothing is
-deployed and the app still points at a placeholder URL. `workers/SETUP.md` is the
-checklist: create the Neon project, apply `db/schema.sql`, set seven Worker secrets,
-confirm the R2 bucket name, `wrangler deploy`, then paste the deployed URL into
-`APIConfig.baseURL`. Steps 1-3 need credentials only the owner has.
+**Deployed and verified end-to-end on 22 September 2026.**
+
+| | |
+|---|---|
+| Worker | <https://destiny-lines-api.dry-base-037d.workers.dev> |
+| Cloudflare account | GAPCO, `db5999b71924e19f08ef98de6e57677d` |
+| Neon project | `snowy-fog-78994004`, branch `production`, Postgres 18, `aws-us-east-2` |
+| R2 bucket | `destiny-lines-palms` |
+
+Verified live: anonymous sign-in, token exchange, a wrong device secret rejected with
+401, `GET /readings`, 404/405 routing, a presigned PUT round-tripping a real object
+into R2, and the full `analyze-palm` pipeline against a non-palm image — Gate 2
+passed, Gate 3 rejected it `no_hand`, HTTP 422, **the R2 object was deleted**, all
+three gates logged, `usage_events` recorded the Gate 3 call at $0.000237 (CLAUDE.md
+§7.1 predicted ~$0.0002), and `free_readings_used` stayed 0 with no strike. That is
+the §6.1.8 deletion test and the §6.2 "rejections are not free reads" rule, both
+confirmed against live infrastructure rather than asserted.
+
+The iOS app was clean-installed and reached Home against the live Worker; it created
+a profile on first launch and **reused the Keychain identity on relaunch** rather
+than minting a second one.
+
+**Still unexercised:** a real palm producing an actual reading. That needs a real
+photo, so it is a device test (open item below), not something reproducible here.
+
+Two setup traps are documented in `workers/SETUP.md` and cost real time:
+wrangler's default login on this machine points at a **different Cloudflare account**
+than the one holding the bucket (use `workers/.cf.env`, never `wrangler logout`), and
+`wrangler r2 object get` silently reads **local** storage without `--remote`, which
+looks identical to a broken presigner.
 
 What changed:
 
@@ -80,28 +105,25 @@ Last updated: 2026-08-25 (after commit `dec691c`). Read alongside `CLAUDE.md` (t
 
 ## Where things stand
 
-- **App is feature-complete for beta**: full pipeline (capture → gates → reading), history, share card, paywall UI, settings, global nav. The backend was rewritten on 22 September 2026 for Neon + Cloudflare Workers and is **not deployed yet** — see the migration entry at the top of this file. The retired Supabase stack was deployed and verified end-to-end; the new one has not been exercised against live credentials.
+- **App is feature-complete for beta**: full pipeline (capture → gates → reading), history, share card, paywall UI, settings, global nav. The backend was rewritten on 22 September 2026 for Neon + Cloudflare Workers and is deployed and verified end-to-end — see the migration entry at the top of this file.
 - **App Store account**: migrated to **GAPCO Limited Liability Company** — team `XM2SC5YZ8C`, bundle `com.destiny-lines.app` (commit `548a4ea`). Build numbering restarted at **1** on the new app record; build 1 was uploaded to TestFlight under GAPCO. The earlier Kenzora Games identifiers (`7K9WY5T49S`, `com.kenzoragames.Destiny-Lines`, builds 1–16) are historical.
 - **UI consistency overhaul landed** (`dec691c`): all screens share one layout rule (per-asset baked-margin registry `ArtInsets.measured` in `ArtScreen.swift`; content width-fill, top-pinned via `ArtLayout.standardFrame`), nav bar flush to the physical bottom on all 5 tabs, READ is a resting Capture tab, back/close buttons at one fixed position via `ArtChrome`, Share/Reading-overview/Capture scroll instead of clipping, share insight rows re-paired to their icon wells, paywall full-bleeds its foot, and camera captures now crop to the viewfinder region (WYSIWYG) before Gate 1.
 - **Tests**: full suite green (iPhone 17 destination). Local StoreKit testing is **broken at the toolchain level** on this machine (proven with a from-scratch control project) — `StoreManagerTests` is `.disabled` with evidence in comments; purchase UI tests self-skip. Not fixable locally.
 
 ## Open items (in rough priority order)
 
-1. **Deploy the new backend.** `workers/SETUP.md`, steps 1-7. Nothing else on this list
-   can be tested end-to-end until the Worker is live and `APIConfig.baseURL` points at it.
-   Steps 1-3 need owner credentials (Neon account, connection string, secrets).
-2. **Retire the Supabase project** once the Worker is live and verified. Its URL and
+1. **Retire the Supabase project.** The Worker is live and verified, so this is now unblocked. Its URL and
    publishable key are in git history (`DestinyLines/Core/Networking/SupabaseConfig.swift`,
    removed 22 September 2026). The publishable key is public by design and RLS scoped it,
    so this is teardown rather than a leak — but leaving a paused project holding real user
    rows is worth avoiding. Delete the project, do not merely pause it.
-3. **TestFlight authentication resolved.** GAPCO API key `AuthKey_9P25T9UA6L.p8` is in `~/.appstoreconnect/private_keys/`; the owner supplied issuer ID `b24f8676-542c-4f39-93de-7f011745a5f0`. Use these with `xcodebuild -exportArchive -allowProvisioningUpdates` and the `-authenticationKeyPath`, `-authenticationKeyID`, and `-authenticationKeyIssuerID` arguments. ExportOptions destination `upload` both exports and uploads, so do not upload again with altool. Xcode account-based export failed; API-key authentication refreshed signing and succeeded. Never commit the private key. Do not use old Kenzora key `657V374P5H`.
-4. **Subscriptions not yet created in App Store Connect** (owner task). Until then, purchases can't be tested anywhere (local StoreKit is broken, sandbox needs ASC products). Product IDs are in the constants file per CLAUDE.md §7.6.
-5. **Art re-exports needed (owner/Photoshop)**: `bg_capture`, `bg_reading`, `bg_share`, `bg_paywall` have circular button wells baked in that now show as faint ghost rings near the standardized chrome. `bg_history`, `bg_list`, `bg_message` imagesets are unreferenced (delete or repurpose). After any re-export, re-measure margins and update `ArtInsets.measured` (method documented at the registry).
-6. **Device test of the camera flow**: the viewfinder WYSIWYG crop fix (`ImageProcessor.crop(_:toAspect:)`, `PalmSubmission.submit(_:croppedToAspect:)`) can't be exercised in the simulator (no live camera). Verify on hardware once a GAPCO build is on TestFlight.
-7. **`FREE_TIER_CEILING = 20`** in `workers/src/routes/analyzePalm.ts` is a TEMPORARY beta override — **revert to 1 before public launch** (CLAUDE.md §6.5).
-8. **Accessibility + Dynamic Type pass** (CLAUDE.md §13 step 14) — not started.
-9. **Gate 1/Gate 3 threshold calibration** blocked on the owner's 200+ labeled photo set (CLAUDE.md §6.2a).
+2. **TestFlight authentication resolved.** GAPCO API key `AuthKey_9P25T9UA6L.p8` is in `~/.appstoreconnect/private_keys/`; the owner supplied issuer ID `b24f8676-542c-4f39-93de-7f011745a5f0`. Use these with `xcodebuild -exportArchive -allowProvisioningUpdates` and the `-authenticationKeyPath`, `-authenticationKeyID`, and `-authenticationKeyIssuerID` arguments. ExportOptions destination `upload` both exports and uploads, so do not upload again with altool. Xcode account-based export failed; API-key authentication refreshed signing and succeeded. Never commit the private key. Do not use old Kenzora key `657V374P5H`.
+3. **Subscriptions not yet created in App Store Connect** (owner task). Until then, purchases can't be tested anywhere (local StoreKit is broken, sandbox needs ASC products). Product IDs are in the constants file per CLAUDE.md §7.6.
+4. **Art re-exports needed (owner/Photoshop)**: `bg_capture`, `bg_reading`, `bg_share`, `bg_paywall` have circular button wells baked in that now show as faint ghost rings near the standardized chrome. `bg_history`, `bg_list`, `bg_message` imagesets are unreferenced (delete or repurpose). After any re-export, re-measure margins and update `ArtInsets.measured` (method documented at the registry).
+5. **Device test of the camera flow, and the first real reading**: the viewfinder WYSIWYG crop fix (`ImageProcessor.crop(_:toAspect:)`, `PalmSubmission.submit(_:croppedToAspect:)`) can't be exercised in the simulator (no live camera). This is also the only way to exercise a real palm through `analyze-palm` and get an actual reading back — the live pipeline has so far only been verified on a rejection path. Verify on hardware once a GAPCO build is on TestFlight.
+6. **`FREE_TIER_CEILING = 20`** in `workers/src/routes/analyzePalm.ts` is a TEMPORARY beta override — **revert to 1 before public launch** (CLAUDE.md §6.5).
+7. **Accessibility + Dynamic Type pass** (CLAUDE.md §13 step 14) — not started.
+8. **Gate 1/Gate 3 threshold calibration** blocked on the owner's 200+ labeled photo set (CLAUDE.md §6.2a).
 
 ## Working conventions (established, follow these)
 
