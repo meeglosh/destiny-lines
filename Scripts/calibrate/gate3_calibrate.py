@@ -52,10 +52,14 @@ def load_production_config() -> tuple[str, str, dict]:
             "calibration. Fix the parse or the file, then re-run."
         )
 
-    # The schema literal is TS-ish but JSON-compatible once keys are quoted.
+    # The schema literal is TS-ish but JSON-compatible once keys are quoted and
+    # trailing commas are dropped. Quote only identifiers that directly follow an
+    # opening brace or a comma, so a colon inside a string value is left alone.
     raw = schema.group(1)
-    raw = re.sub(r"(\w+)\s*:", lambda m: f'"{m.group(1)}":', raw)
-    raw = raw.replace(",\n}", "\n}").replace(",}", "}")
+    raw = re.sub(r"([{,]\s*)(\w+)\s*:", lambda m: f'{m.group(1)}"{m.group(2)}":', raw)
+    # Trailing commas appear at every nesting depth, e.g. "],\n    },". Matching only
+    # ",\n}" at column zero (as this did before) missed all the indented ones.
+    raw = re.sub(r",(\s*[}\]])", r"\1", raw)
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError as exc:

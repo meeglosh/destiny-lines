@@ -21,11 +21,35 @@ the refusal path works, and `usage_events` logged it at $0.001687. What remains
 unexercised is a *successful* reading being stored and rendered — that needs a real
 palm, which is what build 5 is for.
 
-**Gate 3 accepted a stylised illustration**, and only the reading model's refusal
-marker caught it. That is a real false positive at the current provisional threshold
-of 0.75, and a useful data point for the calibration work (§6.2a): the negatives set
-should include drawings and rendered hands, not just photographic non-palms. The
-layered defence worked as designed, but it cost a full reading call to do it.
+**Gate 3 accepted a stylised illustration, and the fix was the prompt, not the
+threshold.** The app's own hand medallion passed Gate 3 and burned a full
+`gpt-5.4-mini` call before the reading model's refusal marker caught it. The obvious
+response was to raise `GATE3_CONFIDENCE_THRESHOLD`, and a 5-image probe showed why
+that is wrong: the same medallion scored **0.86 on one run and 0.97 on the next**, so
+no cutoff separates it reliably, and every point of threshold also rejects genuine
+palms shot in poor light — which §6.2a says is the expensive failure. Naming the
+failure mode in `GATE3_PROMPT` instead ("Drawings, illustrations, paintings, 3D
+renders, statues, mannequins, gloves and screenshots of hands are NOT palms") flipped
+it to `is_palm: false` and changed no other verdict in the probe.
+
+Verified live after redeploy: the medallion is now rejected at Gate 3, so the run
+costs $0.000115 instead of $0.001687 and never reaches the reading model.
+`free_readings_used` stays 0. **`GATE3_CONFIDENCE_THRESHOLD` is unchanged at 0.75 and
+remains uncalibrated** — this was a 5-image probe, not a calibration.
+
+Probe results under the current prompt (gpt-5.4-nano, `detail: low`):
+
+| image | is_palm | confidence |
+|---|---|---|
+| align overlay art | 0 | 0.95 |
+| analyzing screen art | 0 | 0.95 |
+| hand guide art | 0 | 0.95 |
+| main-menu medallion | **1** | 0.86 / 0.97 across runs |
+| control stripes | 0 | 0.90 |
+
+`Scripts/calibrate/gate3_calibrate.py` had never run successfully: its schema parser
+stripped trailing commas only at column zero, so the nested ones in `GATE3_SCHEMA`
+made it abort. Fixed, and it now parses the production config.
 
 Total OpenAI spend across all backend verification: **under $0.003**.
 

@@ -10,8 +10,15 @@
 
 export const GATE3_MODEL = "gpt-5.4-nano";
 
+// The "not a drawing" clause is load-bearing, not padding. On 2026-09-22 the app's own
+// hand medallion artwork passed this gate and burned a full reading call before the
+// reading model's refusal marker caught it. Raising GATE3_CONFIDENCE_THRESHOLD was the
+// obvious fix and the wrong one: the same image scored 0.86 on one run and 0.97 on the
+// next, so no cutoff separates it reliably, and every point of threshold also rejects
+// genuine palms shot in poor light. Naming the failure mode in the prompt fixed it
+// deterministically and changed no other verdict in the probe set.
 export const GATE3_PROMPT =
-  "Decide if the image is a clear photo of a human PALM (palmar side, lines visible). Backs of hands are not palms.";
+  "Decide if the image is a clear PHOTOGRAPH of a real human PALM (palmar side, lines visible). Backs of hands are not palms. Drawings, illustrations, paintings, 3D renders, statues, mannequins, gloves and screenshots of hands are NOT palms — set is_palm false with reason no_hand.";
 
 export const GATE3_SCHEMA = {
   type: "object",
