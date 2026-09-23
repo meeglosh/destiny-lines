@@ -30,10 +30,12 @@ final class PalmSubmission {
         let image = aspect.map { ImageProcessor.crop(image, toAspect: $0) } ?? image
 
         // GATE 1 — on-device. A miss here never leaves the phone (§6.2).
+        // `.handNotFound`, not `.noHand`: this gate reads hand *pose*, so it misses on
+        // framing and light far more often than on the absence of a hand.
         let handDetected = (try? await ImageProcessor.detectHand(in: image)) ?? false
         guard handDetected else {
             state = .idle
-            return .rejection(.noHand)
+            return .rejection(.handNotFound)
         }
 
         guard let jpeg = ImageProcessor.prepareForUpload(image) else {

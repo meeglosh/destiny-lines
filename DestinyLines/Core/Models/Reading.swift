@@ -76,6 +76,12 @@ struct Timeline: Codable, Hashable {
 
 /// Rejection reasons from Gates 1 and 3, mapped to in-character retry copy (§6.2).
 enum RejectionReason: String, Codable {
+    /// Gate 1 missed on-device. Distinct from `.noHand`, which is the server's verdict:
+    /// Gate 1 detects hand *pose*, so it usually fails on framing or light rather than on
+    /// there being no hand. Telling someone photographing their own palm that we "see no
+    /// hand" contradicts what they are looking at, which reads as broken rather than
+    /// helpful — this case exists so that message can be about the fix instead.
+    case handNotFound
     case noHand = "no_hand"
     case backOfHand = "back_of_hand"
     case tooDark = "too_dark"
@@ -83,21 +89,47 @@ enum RejectionReason: String, Codable {
     case partial
     case flagged
 
-    /// In-character retry message. Never reveals a moderation category (§6.2).
+    /// What went wrong, in one plain clause. Kept separate from `guidance` so the screen
+    /// can weight them differently: the cause is flavour, the fix is what the user needs.
     var message: String {
         switch self {
+        case .handNotFound:
+            return "The glass couldn't quite find your palm."
         case .noHand:
-            return "The spirits see no hand before them. Show your palm to the lens."
+            return "No palm appeared in the glass."
         case .backOfHand:
-            return "Turn your palm to face the camera — the lines live on the other side."
+            return "That is the back of your hand — the lines live on the other side."
         case .tooDark:
-            return "The light is too dim for the lines to speak. Find a brighter place."
+            return "The light is too dim for the lines to speak."
         case .tooBlurry:
-            return "The vision is clouded. Hold steady and try once more."
+            return "The vision came through clouded."
         case .partial:
-            return "Only part of your palm has appeared. Show the whole hand, fingers and all."
+            return "Only part of your palm appeared."
         case .flagged:
-            return "The crystal cannot read this image. Try a clear photo of your palm."
+            return "The crystal turned away from this image."
+        }
+    }
+
+    /// The single most useful next action, phrased as an instruction. Every rejection has
+    /// one: a rejection screen that only says what failed leaves the user guessing (§9.3a).
+    var guidance: String {
+        switch self {
+        case .handNotFound:
+            return "Hold your open hand flat and close to the camera, fingers apart, filling most of the frame."
+        case .noHand:
+            return "Face your open palm to the camera with your fingers spread."
+        case .backOfHand:
+            return "Turn your hand over so your palm faces the lens."
+        case .tooDark:
+            return "Move somewhere brighter and let the light fall on your palm, not behind it."
+        case .tooBlurry:
+            return "Rest your elbow on something solid, hold still, and take it again."
+        case .partial:
+            return "Move back a little until your whole hand fits inside the frame."
+        case .flagged:
+            // Deliberately unspecific: naming the category would make this a probing
+            // oracle (§6.2). The guidance still has to be actionable.
+            return "Take a clear, well-lit photo of your open palm."
         }
     }
 }

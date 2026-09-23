@@ -1,9 +1,13 @@
 import SwiftUI
 
 /// Rejection state (§9.3a — no comp exists; composed on the ornate frame). Shown when any
-/// gate turns the photo away: an in-character message keyed to the reason, the two capture
-/// options again, and explicit reassurance that the free reading is untouched. Never names
-/// a moderation category.
+/// gate turns the photo away. Never names a moderation category.
+///
+/// Copy structure is what happened -> what to do -> what it cost you, in that order and in
+/// descending visual weight. The fix is the only part the user can act on, so it is the
+/// most prominent thing on the screen; the flavour line sets the voice above it, and the
+/// reassurance closes the loop on the question they actually have, which is whether this
+/// just burned their one free reading.
 struct RejectionView: View {
     let reason: RejectionReason
 
@@ -16,7 +20,9 @@ struct RejectionView: View {
                 .artFrame(ArtChrome.backFrame())
 
             VStack(spacing: art.frame.height * 0.014) {
-                Text("THE MIST CLEARS...")
+                // Not "THE MIST CLEARS" — mist clearing promises a revelation, which is
+                // the opposite of what happened here.
+                Text("NO READING YET")
                     .font(.custom("Baskerville-Bold", size: art.fontSize(0.026)))
                     .foregroundStyle(Theme.goldBevel)
                     .shadow(color: Theme.glow.opacity(0.35), radius: 8)
@@ -30,17 +36,26 @@ struct RejectionView: View {
                     .padding(.vertical, art.frame.height * 0.012)
 
                 Text(reason.message)
-                    .font(.custom("AlegreyaSans-Medium", size: art.fontSize(0.0158)))
-                    .foregroundStyle(Theme.goldLight)
+                    .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0142)))
+                    .foregroundStyle(Theme.gold)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("Your free reading has not been used.")
+                Text(reason.guidance)
+                    .font(.custom("AlegreyaSans-Medium", size: art.fontSize(0.0165)))
+                    .foregroundStyle(Theme.goldLight)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, art.frame.height * 0.006)
+
+                Text("Your free reading is still waiting — this didn't use it.")
                     .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0128)))
                     .foregroundStyle(Theme.gold)
-                    .padding(.top, art.frame.height * 0.004)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, art.frame.height * 0.008)
             }
-            .artFrame(art.rect(0.13, 0.20, 0.74, 0.40))
+            .artFrame(art.rect(0.13, 0.19, 0.74, 0.44))
 
             VStack(spacing: art.frame.height * 0.010) {
                 ArtRow(icon: "photo.on.rectangle", title: "CHOOSE FROM PHOTOS",

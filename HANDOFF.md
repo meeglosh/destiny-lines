@@ -1,5 +1,43 @@
 # HANDOFF — Destiny Lines session state
 
+## September 23 — first real reading, and the rejection screen rewritten
+
+**The success path is confirmed.** At 12:29 UTC on 23 September a real palm passed all
+three gates on build 5 and stored a free-tier reading. That closes the last untested
+piece of the pipeline; every path through `analyze-palm` has now run against live
+infrastructure.
+
+**A real palm was also rejected, and the message was useless.** Tracing it: none of the
+server-side rejections in the log were the owner's — all five were test traffic from
+22 September. So the rejection happened at **Gate 1, on-device**, and never reached the
+server. Gate 1 maps to `VNDetectHumanHandPoseRequest`, which reads hand *pose*, so it
+misses on framing and light far more often than on the absence of a hand. It was
+mapping to the same `.noHand` reason the server uses, whose copy was *"The spirits see
+no hand before them."* Telling someone who is photographing their own palm that we see
+no hand contradicts what they are looking at, so it reads as broken rather than helpful.
+
+Changes:
+
+- **New `.handNotFound` reason**, client-only, so the Gate 1 miss can say something true
+  about framing instead of denying the user's reality.
+- **Every reason now carries `message` + `guidance`** — what happened, then the single
+  most useful next action, as separate properties so the screen can weight them. The fix
+  is now the most prominent text on the screen; the flavour line is secondary. Previously
+  there was only a `message`, and several gave no actionable instruction at all.
+- **Title was "THE MIST CLEARS…"**, which promises a revelation on a screen that exists
+  because nothing was revealed. Now "NO READING YET".
+- **Reassurance reworded** from "Your free reading has not been used" to "Your free
+  reading is still waiting — this didn't use it."
+- `rejection-<reason>` debug routes so each variant can be screenshotted without
+  reproducing the gate that triggers it. Screenshots in `screenshots/rejection/`.
+
+**Known blind spot: Gate 1 rejections are not logged anywhere.** The `device` row in
+`moderation_events` is written at slot issuance, i.e. only *after* Gate 1 passes, so an
+on-device rejection leaves no trace on the server. That is why this report could not be
+traced from data and had to be inferred from the absence of rows. §6.2 asks for gate
+outcomes to be logged; Gate 1 is the one gate that isn't. Closing it needs a small
+endpoint the client can post to before upload — not built, since it was outside the ask.
+
 ## September 22 — TestFlight 1.0 (5), first build on the new backend
 
 Version **1.0 (5)** uploaded to GAPCO App Store Connect on 22 September 2026. Xcode

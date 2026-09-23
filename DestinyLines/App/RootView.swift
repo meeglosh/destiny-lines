@@ -101,7 +101,12 @@ struct RootView: View {
         case "capture": appState.navigate(.capture)
         case "align": appState.navigate(.align(source: .camera))
         case "analyzing": appState.navigate(.analyzing(objectKey: "debug"))
-        case "rejection": appState.navigate(.rejection(.tooDark))
+        // "rejection" alone keeps the old behaviour; "rejection-too_dark",
+        // "rejection-handNotFound" etc. open a specific variant, so every rejection's copy
+        // can be screenshotted without reproducing the gate that triggers it.
+        case let r where r == "rejection" || r.hasPrefix("rejection-"):
+            let raw = String(r.dropFirst("rejection".count).dropFirst(r == "rejection" ? 0 : 1))
+            appState.navigate(.rejection(RejectionReason(rawValue: raw) ?? .tooDark))
         case "reading", "reading-indepth", "reading-lines", "reading-detail", "share":
             if readingStore.readings.isEmpty { readingStore.add(sample) }
             if route.hasPrefix("reading") { appState.navigate(.reading(sample)) }
