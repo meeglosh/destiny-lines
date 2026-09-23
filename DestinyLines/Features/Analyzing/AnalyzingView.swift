@@ -1,91 +1,55 @@
 import SwiftUI
 
-/// Analyzing interstitial: the animated halo clip plays with its own audio, replacing
-/// the static DL-analyzing-palm composition. The app moves on when the server answers; video playback never blocks the result.
-///
-/// The clip carries its own banner, caption and framing; the plate at the bottom is
-/// deliberately empty so the live copy below sits inside it.
+/// DL-analyzing-palm.png: "READING YOUR LINES" banner, rotating bulb ring around the
+/// hand with a sweeping light band, crystal ball below, patience card, privacy line.
+/// Runs analyze-palm with a 60s timeout; transitions to the reading or a rejection.
 struct AnalyzingView: View {
     let objectKey: String
 
     @Environment(AppState.self) private var appState
     @Environment(ReadingStore.self) private var readingStore
-    @Environment(AudioPlayer.self) private var audio
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Interior of the plate baked into the clip, in the clip's normalized space.
-    /// Measured from the artwork: the frame runs 0.115...0.885 across and
-    /// 0.815...0.950 down, with a divider ornament at 0.920.
-    private let plate = (x: 0.115, y: 0.815, width: 0.770, height: 0.135)
-
-    /// The clip's native pixel dimensions, used for aspect-fit.
-    private let clipAspect: CGFloat = 684.0 / 1278.0
-
-    @State private var outcome: Outcome?
-    @State private var clipFinished = false
+    @State private var ringAngle: Angle = .zero
+    @State private var sweepOffset: CGFloat = -1
+    @State private var failed = false
     @State private var failureMessage = ""
-    @State private var showFailure = false
-
-    private enum Outcome {
-        case reading(Reading)
-        case rejected(RejectionReason)
-        case paywall
-        case failed(String)
-    }
 
     var body: some View {
-        GeometryReader { proxy in
-            // Fit the clip whole so none of its own framing is cropped; the app's
-            // near-black backdrop fills the letterbox.
-            let fitted = fittedRect(in: proxy.size, aspect: clipAspect)
+        ScrollView {
+            VStack(spacing: 18) {
+                BannerHeader(title: "READING YOUR LINES")
+                    .padding(.horizontal, 44)
 
-            ZStack {
-                LoopingVideoView(
-                    resource: "analyzing_halo",
-                    fileExtension: "mp4",
-                    isMuted: audio.isMuted
-                ) {
-                    clipFinished = true
-                    advanceIfReady()
+                Text("Analyzing your palm...")
+                    .font(Typography.bodyEmphasis)
+                    .foregroundStyle(Theme.goldLight)
+
+                ringAndHand
+
+                crystalBall
+
+                OrnateCard(contentPadding: 14) {
+                    VStack(spacing: 8) {
+                        Text("This may take a few seconds.")
+                            .font(Typography.bodyText)
+                            .foregroundStyle(Theme.goldLight)
+                        Sparkle(size: 10)
+                        // §6.1 privacy line for this screen.
+                        Text("We delete your photo as soon as this finishes.")
+                            .font(Typography.fine)
+                            .foregroundStyle(Theme.goldLight.opacity(0.7))
+                    }
                 }
-                .frame(width: fitted.width, height: fitted.height)
-                .position(x: fitted.midX, y: fitted.midY)
-                .accessibilityLabel("Reading your lines. Analyzing your palm.")
-
-                // Live copy inside the clip's empty plate.
-                VStack(spacing: fitted.height * 0.012) {
-                    Text("This may take a few seconds.")
-                        .font(Typography.bodyText)
-                        .foregroundStyle(Theme.goldLight)
-
-                    // §6.1 privacy line for this screen.
-                    Text("We delete your photo as soon as this finishes.")
-                        .font(Typography.fine)
-                        .foregroundStyle(Theme.goldLight.opacity(0.72))
-                }
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.6)
-                .frame(
-                    width: fitted.width * plate.width,
-                    height: fitted.height * plate.height
-                )
-                .position(
-                    x: fitted.minX + fitted.width * (plate.x + plate.width / 2),
-                    y: fitted.minY + fitted.height * (plate.y + plate.height / 2)
-                )
+                .padding(.horizontal, 28)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
+            .padding(.vertical, 12)
         }
-        .background(Theme.background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
-        .toolbar(.hidden, for: .navigationBar)
+        .screenBackground()
         .navigationBarBackButtonHidden()
         .task { await analyze() }
-        .onAppear {
-            // The clip has its own soundtrack; the looping booth music would fight it.
-            audio.pauseForVideo()
-        }
-        .onDisappear { audio.resumeAfterVideo() }
-        .alert("The Vision Faded", isPresented: $showFailure) {
+        .onAppear { startAnimations() }
+        .alert("The Vision Faded", isPresented: $failed) {
             Button("Try Again") {
                 appState.popToRoot()
                 appState.navigate(.capture)
@@ -98,17 +62,75 @@ struct AnalyzingView: View {
         }
     }
 
-    /// Aspect-fit rect, centered.
-    private func fittedRect(in size: CGSize, aspect: CGFloat) -> CGRect {
-        let scale = min(size.width / aspect, size.height) / size.height
-        let height = size.height * scale
-        let width = height * aspect
-        return CGRect(
-            x: (size.width - width) / 2,
-            y: (size.height - height) / 2,
-            width: width,
-            height: height
-        )
+    // MARK: - Art
+
+    private var ringAndHand: some View {
+        ZStack {
+            // Rotating bulb ring
+            ForEach(0..<24, id: \.self) { i in
+                MarqueeBulb(size: 5)
+                    .offset(y: -140)
+                    .rotationEffect(.degrees(Double(i) / 24 * 360))
+            }
+            .rotationEffect(ringAngle)
+
+            Circle()
+                .strokeBorder(Theme.goldDark.opacity(0.6), lineWidth: 3)
+                .frame(width: 252, height: 252)
+
+            Image(systemName: "hand.raised.fingers.spread.fill")
+                .font(.system(size: 120))
+                .foregroundStyle(Theme.goldBevel)
+                .shadow(color: Theme.glow.opacity(0.7), radius: 20)
+                .overlay(sweepBand.mask(
+                    Image(systemName: "hand.raised.fingers.spread.fill")
+                        .font(.system(size: 120))
+                ))
+        }
+        .frame(width: 300, height: 300)
+        .accessibilityLabel("Reading in progress")
+    }
+
+    private var sweepBand: some View {
+        GeometryReader { proxy in
+            LinearGradient(
+                colors: [.clear, Theme.glow.opacity(0.9), .clear],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: proxy.size.width * 0.5)
+            .offset(x: sweepOffset * proxy.size.width)
+        }
+    }
+
+    private var crystalBall: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [Theme.glow.opacity(0.95), Theme.gold.opacity(0.4), .clear],
+                        center: .init(x: 0.5, y: 0.35),
+                        startRadius: 2,
+                        endRadius: 46
+                    )
+                )
+                .frame(width: 74, height: 74)
+            Ellipse()
+                .fill(Theme.goldDark)
+                .frame(width: 54, height: 14)
+                .offset(y: 40)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func startAnimations() {
+        guard !reduceMotion else { return }
+        withAnimation(.linear(duration: 7).repeatForever(autoreverses: false)) {
+            ringAngle = .degrees(360)
+        }
+        withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: false)) {
+            sweepOffset = 1.4
+        }
     }
 
     // MARK: - Pipeline
@@ -120,35 +142,19 @@ struct AnalyzingView: View {
             }
             let reading = Reading(id: UUID(), createdAt: .now, tier: content.tier, content: content)
             readingStore.add(reading)
-            outcome = .reading(reading)
-        } catch PipelineError.rejected(let reason) {
-            outcome = .rejected(reason)
-        } catch PipelineError.paywallRequired {
-            outcome = .paywall
-        } catch PipelineError.rateLimited {
-            outcome = .failed("The spirits need a moment to rest. Try again shortly.")
-        } catch {
-            outcome = .failed("The vision would not come into focus. Your free reading has not been used — try again.")
-        }
-        advanceIfReady()
-    }
-
-    /// Advance as soon as the server answers, even if decorative media is unavailable.
-    private func advanceIfReady() {
-        guard let outcome else { return }
-
-        switch outcome {
-        case .reading(let reading):
             appState.showReading(reading)
-        case .rejected(let reason):
+        } catch PipelineError.rejected(let reason) {
             appState.popToRoot()
             appState.navigate(.rejection(reason))
-        case .paywall:
+        } catch PipelineError.paywallRequired {
             appState.popToRoot()
             appState.showPaywall = true
-        case .failed(let message):
-            failureMessage = message
-            showFailure = true
+        } catch PipelineError.rateLimited {
+            failureMessage = "The spirits need a moment to rest. Try again shortly."
+            failed = true
+        } catch {
+            failureMessage = "The vision would not come into focus. Your free reading has not been used — try again."
+            failed = true
         }
     }
 }

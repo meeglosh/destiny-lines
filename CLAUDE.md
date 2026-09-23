@@ -506,7 +506,7 @@ Each maps to a comp in `/img`. Build in this order.
 4. **Align** (`DL-align-hand-camera.png`) — live camera with a glowing hand outline overlay, crosshair guides, corner brackets, tips card, "CONTINUE" button.
 5. **Analyzing** (`DL-analyzing-palm.png`) — "READING YOUR LINES", rotating bulb ring, sweeping light band across the hand, crystal ball. Animate it; a static screen for 15 seconds feels broken. Add the small privacy line from §6.1. The gates run during this screen, so it must be able to transition to the rejection state, not only to a reading.
 6. **Reading** (`DL-reading.png`) — segmented tabs OVERVIEW / IN-DEPTH / LINES. Overview lists Life, Head, Heart, Fate cards with icons and one-line subtitles, then "View Full Reading". IN-DEPTH holds the timeline sections. Tapping a line card opens its detail. For free-tier readings, locked sections show a blurred teaser and route to the paywall.
-7. **History** (`DL-reading-history.png`) — list of past readings with date and tier label, "NEW READING" pinned at the bottom, five-item tab bar: HOME / READ / HISTORY / INSIGHTS / SETTINGS. If INSIGHTS has no defined content yet, hide the tab rather than shipping a dead end. Flag this for the owner.
+7. **History** (`DL-reading-history.png`) — list of past readings with date and tier label, "NEW READING" pinned at the bottom, and the comp's tab bar, which is local to this screen rather than global. **INSIGHTS is hidden**, per this section's own instruction: its only content was a "coming later" placeholder, which is the dead end that instruction warns against. The view and its enum case remain, so restoring the tab is a one-line change once there is something to show.
 8. **Share** (`DL-share-reading.png`) — branded card preview with KEY INSIGHTS, "Read yours at DestinyLines.app", "SHARE NOW" and "SAVE TO PHOTOS".
 9. **Paywall** (`DL-paywall.png`) — see §7.
 10. **Settings** — restore purchases, manage subscription (deep link to `https://apps.apple.com/account/subscriptions`), **"Your Privacy" row explaining ephemeral photo handling (§6.1)**, privacy policy, terms, delete account, contact.
@@ -615,5 +615,4 @@ Do not guess on these. Surface them and wait.
 - Privacy policy wording covering transient R2 storage and OpenAI transit, and the Apple privacy nutrition label declaration for Photos.
 - Privacy policy and terms URLs, required by App Store Review for a subscription app.
 - Font licensing for the display face.
-- What the INSIGHTS tab in the history tab bar should contain.
 - Whether users should be able to create a real account (email or Sign in with Apple) to carry readings across devices, or whether anonymous-only is acceptable for v1. Anonymous-only means a lost device means lost readings and a potentially lost subscription link.

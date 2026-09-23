@@ -1,8 +1,10 @@
 import StoreKit
 import SwiftUI
 
-/// Paywall over the painted background: the crystal trophy, feature wells, plan card
-/// frames and the green CTA plate are painted; prices come live from StoreKit.
+/// DL-paywall.png: close button + wordmark, "UNLOCK YOUR FULL DESTINY", crystal-ball
+/// emblem with "YOUR FUTURE AWAITS" plinth, feature trio card, MONTHLY / YEARLY plan
+/// cards (yearly ringed with bulbs and badged BEST VALUE / SAVE 33%), green START FREE
+/// TRIAL CTA, and the trial / cancel / restore footer.
 struct PaywallView: View {
     @Environment(StoreManager.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -16,114 +18,40 @@ struct PaywallView: View {
     }
 
     var body: some View {
-        ArtScreen(image: "bg_paywall", fit: true) { art in
-            WellButton(systemName: "xmark", label: "Close", size: art.fontSize(0.018)) { dismiss() }
-                .artFrame(art.rect(0.09, 0.063, 0.085, 0.049))
+        ScrollView {
+            VStack(spacing: 18) {
+                header
 
-            // Headline beside the painted crystal.
-            VStack(alignment: .leading, spacing: art.frame.height * 0.008) {
-                Text("UNLOCK\nYOUR FULL\nDESTINY")
-                    .font(.custom("Baskerville-Bold", size: art.fontSize(0.030)))
-                    .foregroundStyle(Theme.goldBevel)
-                    .lineSpacing(1)
-                    .minimumScaleFactor(0.6)
-                Sparkle(size: art.fontSize(0.013))
-                Text("Go deeper with unlimited, in-depth palm readings.")
-                    .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0135)))
-                    .foregroundStyle(Theme.goldLight)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .artFrame(art.rect(0.115, 0.135, 0.40, 0.21), alignment: .topLeading)
-            .allowsHitTesting(false)
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("UNLOCK\nYOUR FULL\nDESTINY")
+                            .font(Typography.wordmark)
+                            .foregroundStyle(Theme.goldBevel)
+                            .lineSpacing(2)
+                        Sparkle()
+                        Text("Go deeper with unlimited, in-depth palm readings.")
+                            .font(Typography.bodyText)
+                            .foregroundStyle(Theme.goldLight)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Feature wells — icons and captions over the painted dividers.
-            // Icons sit in the painted wells; captions live on the row beneath them.
-            HStack(spacing: 0) {
-                featureIcon(art, "infinity")
-                featureIcon(art, "star.circle.fill")
-                featureIcon(art, "moon.stars.fill")
-            }
-            .artFrame(art.rect(0.12, 0.498, 0.78, 0.042))
-            .allowsHitTesting(false)
-
-            HStack(spacing: 0) {
-                featureLabel(art, "Unlimited\nreadings")
-                featureLabel(art, "In-depth\ninsights")
-                featureLabel(art, "Save & share\nreadings")
-            }
-            .artFrame(art.rect(0.10, 0.548, 0.82, 0.048))
-            .allowsHitTesting(false)
-
-            // Plan cards.
-            planCard(art, rect: art.rect(0.125, 0.655, 0.33, 0.145),
-                     id: StoreProducts.monthly, name: "MONTHLY",
-                     price: store.monthly?.displayPrice ?? "—", per: "/month", highlight: false)
-
-            planCard(art, rect: art.rect(0.535, 0.660, 0.34, 0.140),
-                     id: StoreProducts.yearly, name: "YEARLY",
-                     price: store.yearly?.displayPrice ?? "—", per: "/year", highlight: true)
-
-            // Green CTA plate.
-            HStack(spacing: art.frame.width * 0.03) {
-                Sparkle(size: art.fontSize(0.012))
-                Text(ctaTitle)
-                    .font(.custom("Baskerville-Bold", size: art.fontSize(0.0215)))
-                    .kerning(1.2)
-                    .foregroundStyle(Theme.goldBevel)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-                Sparkle(size: art.fontSize(0.012))
-            }
-            .artFrame(art.rect(0.16, 0.840, 0.68, 0.052))
-            .allowsHitTesting(false)
-
-            ArtHotspot(rect: art.rect(0.12, 0.828, 0.76, 0.078), label: ctaTitle, enabled: selectedProduct != nil && !isPurchasing) {
-                Task { await buy() }
-            }
-
-            // Footer row.
-            HStack(spacing: art.frame.width * 0.03) {
-                Text("Auto-renewing")
-                Text("·")
-                Text("Cancel anytime")
-            }
-            .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0112)))
-            .foregroundStyle(Theme.goldLight.opacity(0.8))
-            .artFrame(art.rect(0.10, 0.918, 0.50, 0.032))
-            .allowsHitTesting(false)
-
-            Button { Task { await store.restore() } } label: {
-                Label("Restore", systemImage: "arrow.clockwise")
-                    .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0112)))
-                    .foregroundStyle(Theme.goldLight.opacity(0.85))
-            }
-            .buttonStyle(ArtPressStyle())
-            .artFrame(art.rect(0.63, 0.918, 0.28, 0.032))
-            .accessibilityLabel("Restore Purchases")
-
-            if isPurchasing {
-                WorkingVeil(text: "Consulting the stars...")
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 4) {
-                if store.products.isEmpty {
-                    Button(store.isLoadingProducts ? "Loading plans…" : "Plans unavailable · Retry") {
-                        Task { await store.loadProducts() }
-                    }.disabled(store.isLoadingProducts).frame(minHeight: 44)
+                    crystalEmblem
                 }
-                Text("Payment through Apple. Renews automatically until canceled in Settings.")
-                    .font(Typography.fine).multilineTextAlignment(.center)
-                HStack(spacing: 24) {
-                    Link("Privacy Policy", destination: URL(string: "https://destinylines.app/privacy")!)
-                    Link("Terms of Use", destination: URL(string: "https://destinylines.app/terms")!)
-                }.font(Typography.caption).frame(minHeight: 36)
-            }.foregroundStyle(Theme.goldLight).padding(.horizontal, 20).background(Theme.background)
+                .padding(.horizontal, 24)
+
+                featureTrio
+
+                planCards
+
+                cta
+
+                footer
+            }
+            .padding(.vertical, 12)
         }
+        .screenBackground()
         .task {
             await store.loadProducts()
-            if selectedProduct == nil, let first = store.products.first { selectedProductID = first.id }
             await store.refreshEntitlement()
         }
         .alert("A Cloud Passes", isPresented: Binding(get: { errorMessage != nil }, set: { _ in errorMessage = nil })) {
@@ -136,83 +64,301 @@ struct PaywallView: View {
         }
     }
 
-    private func featureIcon(_ art: ArtGeometry, _ icon: String) -> some View {
-        Image(systemName: icon)
-            .font(.system(size: art.fontSize(0.019), weight: .medium))
+    // MARK: - Sections
+
+    private var header: some View {
+        HStack {
+            Button {
+                dismiss()
+            } label: {
+                ZStack {
+                    Circle().strokeBorder(Theme.gold.opacity(0.8), lineWidth: 1.4)
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.gold)
+                }
+                .frame(width: 36, height: 36)
+            }
+            .accessibilityLabel("Close")
+
+            Spacer()
+
+            VStack(spacing: 0) {
+                Text("DESTINY")
+                    .font(.custom("Rye-Regular", size: 22, relativeTo: .title2))
+                Text("· LINES ·")
+                    .font(.custom("Rye-Regular", size: 16, relativeTo: .title3))
+            }
             .foregroundStyle(Theme.goldBevel)
-            .frame(maxWidth: .infinity)
+
+            Spacer()
+
+            Color.clear.frame(width: 36, height: 36)
+        }
+        .padding(.horizontal, 20)
     }
 
-    private func featureLabel(_ art: ArtGeometry, _ label: String) -> some View {
-        Text(label)
-            .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0105)))
-            .foregroundStyle(Theme.goldLight.opacity(0.9))
-            .multilineTextAlignment(.center)
-            .lineSpacing(-1)
-            .minimumScaleFactor(0.65)
-            .frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder
-    private func planCard(
-        _ art: ArtGeometry, rect: CGRect, id: String,
-        name: String, price: String, per: String, highlight: Bool
-    ) -> some View {
-        let isSelected = selectedProductID == id
-
-        VStack(spacing: art.frame.height * 0.004) {
-            Text(name)
-                .font(.custom("Baskerville-Bold", size: art.fontSize(0.0175)))
-                .foregroundStyle(Theme.goldLight)
-            Sparkle(size: art.fontSize(0.009))
-            Text(price)
-                .font(.custom("Baskerville-Bold", size: art.fontSize(0.030)))
-                .foregroundStyle(Theme.goldBevel)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-            Text(per)
-                .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0118)))
-                .foregroundStyle(Theme.goldLight.opacity(0.8))
-            if highlight {
-                Text("")
-                    .font(.custom("AlegreyaSans-Bold", size: art.fontSize(0.0105)))
-                    .kerning(0.8)
+    private var crystalEmblem: some View {
+        VStack(spacing: -6) {
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Theme.glow.opacity(0.9), Theme.crimson.opacity(0.7)],
+                            center: .init(x: 0.5, y: 0.4),
+                            startRadius: 6,
+                            endRadius: 70
+                        )
+                    )
+                Circle()
+                    .strokeBorder(Theme.goldBevel, lineWidth: 2)
+                Image(systemName: "hand.raised.fingers.spread.fill")
+                    .font(.system(size: 56))
                     .foregroundStyle(Theme.goldLight)
+                    .shadow(color: Theme.glow, radius: 12)
+            }
+            .frame(width: 130, height: 130)
+
+            OrnateCard(contentPadding: 8) {
+                Text("YOUR FUTURE\nAWAITS")
+                    .font(Typography.displaySmall)
+                    .foregroundStyle(Theme.goldLight)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+            .frame(width: 130)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var featureTrio: some View {
+        OrnateCard(contentPadding: 14) {
+            HStack(alignment: .top, spacing: 8) {
+                feature(icon: "infinity", label: "Unlimited\nreadings")
+                divider
+                feature(icon: "star.circle.fill", label: "In-depth\ninsights")
+                divider
+                feature(icon: "moon.stars.fill", label: "Save & share\nreadings")
             }
         }
-        .artFrame(rect)
-        .allowsHitTesting(false)
-
-        if isSelected {
-            RoundedRectangle(cornerRadius: rect.width * 0.07)
-                .strokeBorder(Theme.goldLight, lineWidth: 2)
-                .shadow(color: Theme.glow.opacity(0.65), radius: 6)
-                .artFrame(rect.insetBy(dx: -rect.width * 0.03, dy: -rect.height * 0.03))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-
-        ArtHotspot(rect: rect.insetBy(dx: -rect.width * 0.04, dy: -rect.height * 0.05),
-                   label: "\(name), \(price) \(per)\(highlight ? ", yearly plan" : "")") {
-            selectedProductID = id
-        }
+        .padding(.horizontal, 24)
     }
 
-    private var ctaTitle: String { "Subscribe" }
+    private var divider: some View {
+        Rectangle()
+            .fill(Theme.goldDark.opacity(0.6))
+            .frame(width: 1, height: 74)
+    }
+
+    private func feature(icon: String, label: String) -> some View {
+        VStack(spacing: 8) {
+            IconMedallion(systemName: icon, diameter: 46)
+            Text(label)
+                .font(Typography.caption)
+                .foregroundStyle(Theme.goldLight)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var planCards: some View {
+        HStack(spacing: 14) {
+            if store.isLoadingProducts {
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(Theme.gold)
+                    .frame(maxWidth: .infinity, minHeight: 170)
+            } else if store.products.isEmpty {
+                OrnateCard {
+                    Text("Subscriptions are unavailable right now.")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.goldLight)
+                }
+            } else {
+                if let monthly = store.monthly {
+                    planCard(monthly, name: "MONTHLY", per: "/month", highlight: false)
+                }
+                if let yearly = store.yearly {
+                    planCard(yearly, name: "YEARLY", per: "/year", highlight: true)
+                }
+            }
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private func planCard(_ product: Product, name: String, per: String, highlight: Bool) -> some View {
+        let isSelected = product.id == selectedProductID
+
+        return Button {
+            selectedProductID = product.id
+        } label: {
+            VStack(spacing: 6) {
+                if highlight {
+                    Text("BEST VALUE")
+                        .font(Typography.fine)
+                        .kerning(1)
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Theme.parchment))
+                }
+
+                Text(name)
+                    .font(Typography.heading)
+                    .foregroundStyle(Theme.goldLight)
+
+                Sparkle(size: 9)
+
+                Text(product.displayPrice)
+                    .font(.custom("Rye-Regular", size: 30, relativeTo: .title))
+                    .foregroundStyle(Theme.goldBevel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+
+                Text(per)
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.goldLight.opacity(0.8))
+
+                if highlight {
+                    Text("SAVE 33%")
+                        .font(Typography.fine)
+                        .kerning(1)
+                        .foregroundStyle(Theme.goldLight)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(Color(red: 0x1E / 255, green: 0x46 / 255, blue: 0x2B / 255))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .strokeBorder(Theme.goldDark, lineWidth: 1)
+                                )
+                        )
+                }
+            }
+            .padding(.vertical, 16)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 186)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(highlight ? AnyShapeStyle(Theme.crimsonFill) : AnyShapeStyle(Theme.panel))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(
+                                isSelected ? AnyShapeStyle(Theme.goldBevel) : AnyShapeStyle(Theme.goldDark.opacity(0.8)),
+                                lineWidth: isSelected ? 2.5 : 1.5
+                            )
+                    )
+            )
+            .overlay {
+                if highlight {
+                    bulbRing
+                }
+            }
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityLabel("\(name), \(product.displayPrice) \(per)\(highlight ? ", best value, save 33 percent" : "")")
+    }
+
+    private var bulbRing: some View {
+        GeometryReader { proxy in
+            let rect = CGRect(origin: .zero, size: proxy.size)
+            let points = MarqueeFrame<EmptyView>.bulbPositions(in: rect, cornerRadius: 12, spacing: 26)
+            ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+                MarqueeBulb(size: 4)
+                    .position(point)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private var cta: some View {
+        Button {
+            Task { await buy() }
+        } label: {
+            HStack(spacing: 12) {
+                Sparkle()
+                Group {
+                    if isPurchasing {
+                        ProgressView().tint(Theme.goldLight)
+                    } else {
+                        Text(ctaTitle)
+                            .font(Typography.cta)
+                    }
+                }
+                Sparkle()
+            }
+            .foregroundStyle(Theme.goldBevel)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0x2A / 255, green: 0x54 / 255, blue: 0x33 / 255),
+                                Color(red: 0x17 / 255, green: 0x33 / 255, blue: 0x1E / 255),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(Theme.goldBevel, lineWidth: 2.5)
+                    )
+                    .shadow(color: Theme.glow.opacity(0.3), radius: 12)
+            )
+        }
+        .buttonStyle(PressableButtonStyle())
+        .disabled(selectedProduct == nil || isPurchasing || store.isSubscribed)
+        .opacity(selectedProduct == nil ? 0.5 : 1)
+        // The title is caps for the carnival lettering; without a label VoiceOver reads
+        // the shouted string, and while purchasing the button has no text at all.
+        .accessibilityLabel(isPurchasing ? "Purchasing" : ctaTitle.capitalized)
+        .padding(.horizontal, 24)
+    }
+
+    private var ctaTitle: String {
+        guard let selectedProduct else { return "CONTINUE" }
+        let hasTrial = selectedProduct.subscription?.introductoryOffer?.paymentMode == .freeTrial
+        return hasTrial ? "START FREE TRIAL" : "SUBSCRIBE"
+    }
+
+    private var footer: some View {
+        HStack(spacing: 14) {
+            Label("3-day free trial", systemImage: "star.fill")
+            Text("·")
+            Text("Cancel anytime")
+            Text("·")
+            Button {
+                Task { await store.restore() }
+            } label: {
+                Label("Restore Purchases", systemImage: "arrow.clockwise")
+            }
+        }
+        .font(Typography.fine)
+        .foregroundStyle(Theme.goldLight.opacity(0.8))
+        .padding(.bottom, 18)
+    }
+
+    // MARK: - Purchase
 
     private func buy() async {
-        guard let selectedProduct else {
-            errorMessage = "Subscriptions are unavailable right now. Check your connection and try again."
-            return
-        }
+        guard let selectedProduct else { return }
         isPurchasing = true
         defer { isPurchasing = false }
 
         do {
-            switch try await store.purchase(selectedProduct) {
-            case .subscribed: dismiss()
-            case .pending:    errorMessage = "Your purchase is awaiting approval."
-            case .cancelled:  break
+            let outcome = try await store.purchase(selectedProduct)
+            switch outcome {
+            case .subscribed:
+                dismiss()
+            case .pending:
+                errorMessage = "Your purchase is awaiting approval."
+            case .cancelled:
+                break
             }
         } catch {
             errorMessage = error.localizedDescription

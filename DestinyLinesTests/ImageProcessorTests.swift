@@ -5,8 +5,16 @@ import SwiftUI
 
 @MainActor
 struct ImageProcessorTests {
-    @Test func cameraGuideLeavesViewfinderTransparent() throws {
-        let renderer = ImageRenderer(content: CameraGuideOverlay().frame(width: 863, height: 1822))
+    /// The Align screen shows the live camera *through* the hand guide, so the guide must
+    /// be mostly transparent. Build 2 shipped a black preview because the painted overlay
+    /// was opaque, and nothing caught it: it builds fine and the simulator has no camera
+    /// to reveal it on a screenshot.
+    ///
+    /// The overlay is drawn rather than painted now, so the original alpha-flattening
+    /// cause is gone — but the property it protected is unchanged, and it is the one that
+    /// actually matters to a user pointing a phone at their hand.
+    @Test func handGuideLeavesTheViewfinderTransparent() throws {
+        let renderer = ImageRenderer(content: HandGuideOverlay().frame(width: 400, height: 430))
         renderer.scale = 1
         let image = try #require(renderer.uiImage?.cgImage)
         let width = image.width
@@ -16,15 +24,15 @@ struct ImageProcessorTests {
             bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        // Most of the entire painted viewfinder must transmit the native camera.
-        // An opaque background (even when hidden by a blend mode) fails this check.
+
         var transparent = 0
-        for y in 496..<1338 {
-            for x in 108..<756 {
+        for y in 0..<height {
+            for x in 0..<width {
                 if pixels[(y * width + x) * 4 + 3] < 64 { transparent += 1 }
             }
         }
-        #expect(Double(transparent) / Double(648 * 842) > 0.75)
+        #expect(Double(transparent) / Double(width * height) > 0.75,
+                "The hand guide covers too much of the viewfinder for the camera to show through")
     }
 
     @Test func portraitViewfinderCropKeepsTheCenter() throws {

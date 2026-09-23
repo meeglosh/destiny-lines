@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Reading over the painted reading background. Overview lays live titles over the four
-/// painted line medallions; In-Depth and Lines are variable-length, so they scroll their
-/// own content over the reusable ornate frame.
+/// DL-reading.png: "YOUR READING" header, OVERVIEW / IN-DEPTH / LINES segmented tabs.
+/// Overview lists the four line cards plus "View Full Reading"; In-Depth holds the
+/// timeline sections; Lines is the four cards expanded. Free-tier locked sections show
+/// a blurred teaser that routes to the paywall.
 struct ReadingView: View {
     let reading: Reading
 
@@ -10,203 +11,252 @@ struct ReadingView: View {
     @Environment(\.dismiss) private var dismiss
 
     enum Tab: Hashable { case overview, inDepth, lines }
-    @State private var tab: Tab = Self.initialTab
-    @State private var detailLine: PalmLine.Kind? = Self.initialDetail
+    @State private var tab: Tab = .overview
+    @State private var expandedLine: PalmLine.Kind?
 
     private var isFree: Bool { reading.tier == .free }
 
-    /// Vertical origins of the four painted line plates.
-    private let plateY: [CGFloat] = [0.268, 0.408, 0.543, 0.688]
-
     var body: some View {
-        Group {
-            switch tab {
-            case .overview: overviewScreen
-            case .inDepth:  scrollingScreen { inDepthContent }
-            case .lines:    scrollingScreen { linesContent }
+        ScrollView {
+            VStack(spacing: 16) {
+                header
+
+                SegmentedTabs(
+                    tabs: [(Tab.overview, "OVERVIEW"), (.inDepth, "IN-DEPTH"), (.lines, "LINES")],
+                    selection: $tab
+                )
+                .padding(.horizontal, 24)
+
+                switch tab {
+                case .overview: overview
+                case .inDepth: inDepth
+                case .lines: linesTab
+                }
+
+                footer
             }
+            .padding(.vertical, 8)
         }
-        .sheet(item: $detailLine) { kind in
-            LineDetailSheet(kind: kind, line: line(for: kind), isFree: isFree) {
-                appState.showPaywall = true
+        .screenBackground()
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                BackButton { dismiss() }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    appState.navigate(.share(reading))
+                } label: {
+                    IconMedallion(systemName: "square.and.arrow.up", diameter: 38)
+                }
+                .accessibilityLabel("Share this reading")
             }
         }
     }
 
-    // MARK: - Overview (live text over the painted plates)
+    // MARK: - Header / footer
 
-    private var overviewScreen: some View {
-        // Scrollable: the painted plate stack (four line rows, VIEW FULL READING, and
-        // the required §9 disclaimer footer) runs taller than the box on most devices,
-        // so VIEW FULL READING was half-cropped and the footer was unreachable.
-        ArtScreen(image: "bg_reading", scrollable: true, bottomInset: 24) { art in
-            chrome(art)
-
-            ForEach(Array(reading.content.lines.ordered.enumerated()), id: \.offset) { index, entry in
-                let y = plateY[index]
-
-                VStack(alignment: .leading, spacing: art.frame.height * 0.004) {
-                    Text(entry.line.title.uppercased())
-                        .font(.custom("Baskerville-Bold", size: art.fontSize(0.0185)))
-                        .foregroundStyle(Theme.gold)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Text(entry.line.subtitle)
-                        .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0128)))
-                        .foregroundStyle(Theme.goldLight.opacity(0.88))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.6)
-                }
-                // The icon medallion's right edge sits at ~35.6% of the art (measured
-                // directly off bg_reading), so the label starts just past it.
-                .artFrame(art.rect(0.39, y, 0.43, 0.075), alignment: .leading)
-                .allowsHitTesting(false)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: art.fontSize(0.013), weight: .semibold))
-                    .foregroundStyle(Theme.gold)
-                    .artFrame(art.rect(0.845, y, 0.05, 0.075))
-                    .allowsHitTesting(false)
-
-                ArtHotspot(rect: art.rect(0.075, y - 0.012, 0.85, 0.10),
-                           label: "\(entry.line.title). \(entry.line.subtitle)") {
-                    detailLine = entry.kind
-                }
-            }
-
-            // VIEW FULL READING plate — pixel-measured at raw y 0.818–0.895, so the
-            // text is centered on 0.8565 rather than the plate's old (too-high) rect.
-            HStack(spacing: art.frame.width * 0.03) {
-                Sparkle(size: art.fontSize(0.011))
-                Text("VIEW FULL READING")
-                    .font(.custom("Baskerville-Bold", size: art.fontSize(0.0205)))
-                    .kerning(1.2)
+    private var header: some View {
+        VStack(spacing: 4) {
+            Text("DESTINY LINES")
+                .font(Typography.displaySmall)
+                .kerning(2)
+                .foregroundStyle(Theme.gold.opacity(0.8))
+            HStack(spacing: 12) {
+                Sparkle()
+                Text("YOUR READING")
+                    .font(Typography.title)
                     .foregroundStyle(Theme.goldBevel)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-                Sparkle(size: art.fontSize(0.011))
+                Sparkle()
             }
-            .artFrame(art.rect(0.11, 0.8265, 0.78, 0.060))
-            .allowsHitTesting(false)
-
-            ArtHotspot(rect: art.rect(0.06, 0.815, 0.88, 0.083), label: "View Full Reading") {
-                if isFree { appState.showPaywall = true } else { tab = .inDepth }
-            }
-
-            footer(art)
+            OrnamentDivider()
+                .padding(.horizontal, 70)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
-    // MARK: - Scrolling tabs
-
-    private func scrollingScreen<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
-        ArtScreen(image: "bg_frame", fit: true) { art in
-            chrome(art)
-
-            // The footer/disclaimer lives inside this same internal ScrollView rather
-            // than as a separate art-positioned overlay (contrast `overviewScreen`'s
-            // `footer(art)`): bg_frame's baked window leaves only a sliver of box below
-            // it before the outer, non-scrollable ArtScreen crops the rest, which left
-            // the §9 disclaimer unreachable on this tab. Scrolling it with the cards
-            // guarantees it's always reachable regardless of device height.
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: art.frame.height * 0.016) {
-                    content()
-                    footerInline(art)
-                }
-                .padding(.vertical, art.frame.height * 0.012)
-            }
-            .artFrame(art.rect(0.09, 0.235, 0.82, 0.665))
-        }
-    }
-
-    // MARK: - Shared chrome
-
-    @ViewBuilder
-    private func chrome(_ art: ArtGeometry) -> some View {
-        if tab == .overview {
-            WellButton(systemName: "arrow.left", label: "Back", size: art.fontSize(0.023)) { dismiss() }
-                .artFrame(art.rect(0.079, 0.084, 0.102, 0.057))
-            Text("YOUR READING")
-                .font(.custom("Baskerville-Bold", size: art.fontSize(0.031)))
-                .foregroundStyle(Theme.goldBevel)
-                .artFrame(art.rect(0.225, 0.105, 0.62, 0.063))
-        } else {
-            BackButton { dismiss() }.artFrame(ArtChrome.backFrame())
-        }
-
-        Button {
-            appState.navigate(.share(reading))
-        } label: {
-            IconMedallion(systemName: "square.and.arrow.up", diameter: ArtChrome.controlSize, backgroundOpacity: 1)
-        }
-        .artFrame(ArtChrome.mirroredFrame(boxWidth: art.box.width))
-        .accessibilityLabel("Share this reading")
-
-        if tab == .overview {
-            HStack(spacing: 0) {
-                ForEach([(Tab.overview, "OVERVIEW"), (.inDepth, "IN-DEPTH"), (.lines, "LINES")], id: \.0) { value, title in
-                    Button { tab = value } label: {
-                        Text(title).font(.custom("Baskerville-Bold", size: art.fontSize(0.015)))
-                            .padding(.leading, value == .overview ? art.frame.width * 0.025 : 0)
-                            .foregroundStyle(Theme.goldLight).frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityAddTraits(value == tab ? .isSelected : [])
-                }
-            }.artFrame(art.rect(0.088, 0.184, 0.822, 0.042))
-        } else {
-            ArtSelector(tabs: [(Tab.overview, "OVERVIEW"), (.inDepth, "IN-DEPTH"), (.lines, "LINES")], selection: $tab)
-                .artFrame(art.rect(0.10, 0.176, 0.80, 0.040))
-        }
-    }
-
-    private func footer(_ art: ArtGeometry) -> some View {
-        footerText(art)
-            .artFrame(art.rect(0.10, 0.935, 0.80, 0.045))
-            .allowsHitTesting(false)
-    }
-
-    /// Same copy as `footer(_:)`, laid out as a normal flow item instead of an
-    /// art-positioned overlay — used inside `scrollingScreen`'s internal ScrollView so it
-    /// scrolls with the content rather than needing its own reserved art real estate.
-    private func footerInline(_ art: ArtGeometry) -> some View {
-        footerText(art)
-            .padding(.top, art.frame.height * 0.01)
-    }
-
-    private func footerText(_ art: ArtGeometry) -> some View {
-        VStack(spacing: 1) {
-            Text("The future is in your hands.")
-                .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0128)))
-                .foregroundStyle(Theme.goldLight.opacity(0.85))
-            // Required disclaimer on every reading (§9).
+    private var footer: some View {
+        VStack(spacing: 6) {
+            crystalDot
+            Text("The future is in your hands.\nKeep exploring your destiny.")
+                .font(Typography.caption)
+                .foregroundStyle(Theme.goldLight.opacity(0.8))
+                .multilineTextAlignment(.center)
+            // Required disclaimer, shown on every reading (§9).
             Text("For entertainment purposes only.")
-                .font(.custom("AlegreyaSans-Regular", size: art.fontSize(0.0108)))
-                .foregroundStyle(Theme.gold.opacity(0.65))
+                .font(Typography.fine)
+                .foregroundStyle(Theme.gold.opacity(0.6))
+                .padding(.top, 4)
         }
-        .multilineTextAlignment(.center)
+        .padding(.top, 10)
+        .padding(.bottom, 20)
     }
 
-    private func line(for kind: PalmLine.Kind) -> PalmLine {
-        switch kind {
-        case .life:  return reading.content.lines.life
-        case .head:  return reading.content.lines.head
-        case .heart: return reading.content.lines.heart
-        case .fate:  return reading.content.lines.fate
+    private var crystalDot: some View {
+        Circle()
+            .fill(
+                RadialGradient(
+                    colors: [Theme.glow.opacity(0.9), .clear],
+                    center: .center, startRadius: 1, endRadius: 16
+                )
+            )
+            .frame(width: 26, height: 26)
+            .accessibilityHidden(true)
+    }
+
+    // MARK: - Overview
+
+    private var overview: some View {
+        VStack(spacing: Theme.cardSpacing) {
+            summaryCard
+
+            ForEach(reading.content.lines.ordered, id: \.kind) { entry in
+                lineCard(kind: entry.kind, line: entry.line)
+            }
+
+            PrimaryCTAButton(title: "VIEW FULL READING", showsBulbs: false) {
+                if isFree {
+                    appState.showPaywall = true
+                } else {
+                    tab = .inDepth
+                }
+            }
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private var summaryCard: some View {
+        OrnateCard {
+            VStack(spacing: 8) {
+                Text("WHAT THE LINES SAY")
+                    .font(Typography.displaySmall)
+                    .kerning(1.5)
+                    .foregroundStyle(Theme.gold)
+                Text(reading.content.summary)
+                    .font(Typography.bodyText)
+                    .foregroundStyle(Theme.goldLight)
+                    .multilineTextAlignment(.center)
+            }
         }
     }
 
-    // MARK: - Tab content
+    private func lineCard(kind: PalmLine.Kind, line: PalmLine) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                expandedLine = expandedLine == kind ? nil : kind
+            }
+        } label: {
+            OrnateCard(contentPadding: 12) {
+                VStack(spacing: 10) {
+                    HStack(spacing: 14) {
+                        IconMedallion(systemName: kind.icon, diameter: 56)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(line.title.uppercased())
+                                .font(Typography.heading)
+                                .foregroundStyle(Theme.gold)
+                            Text(line.subtitle)
+                                .font(Typography.caption)
+                                .foregroundStyle(Theme.goldLight.opacity(0.85))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: expandedLine == kind ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Theme.gold)
+                            .accessibilityHidden(true)
+                    }
 
-    @ViewBuilder
-    private var inDepthContent: some View {
-        timelineCard("THE NEAR FUTURE", text: reading.content.timeline.nearFuture, locked: false)
-        timelineCard("THIS YEAR", text: reading.content.timeline.thisYear, locked: isFree)
-        timelineCard("THE LONG ROAD", text: reading.content.timeline.longTerm, locked: isFree)
+                    if expandedLine == kind {
+                        lineDetail(line)
+                    }
+                }
+            }
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityHint(expandedLine == kind ? "Collapses the detail" : "Expands the detail")
+    }
 
-        ReadingCard {
-            VStack(alignment: .leading, spacing: 10) {
+    private func lineDetail(_ line: PalmLine) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            OrnamentDivider()
+            Text(line.body)
+                .font(Typography.bodyText)
+                .foregroundStyle(Theme.goldLight)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let traits = line.traits, !traits.isEmpty {
+                FlowTraits(traits: traits)
+            }
+        }
+    }
+
+    // MARK: - In-Depth
+
+    private var inDepth: some View {
+        VStack(spacing: Theme.cardSpacing) {
+            timelineSection("THE NEAR FUTURE", text: reading.content.timeline.nearFuture, locked: false)
+            timelineSection("THIS YEAR", text: reading.content.timeline.thisYear, locked: isFree)
+            timelineSection("THE LONG ROAD", text: reading.content.timeline.longTerm, locked: isFree)
+
+            keyInsightsCard
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private func timelineSection(_ title: String, text: String?, locked: Bool) -> some View {
+        OrnateCard {
+            VStack(spacing: 8) {
+                Text(title)
+                    .font(Typography.displaySmall)
+                    .kerning(1.5)
+                    .foregroundStyle(Theme.gold)
+
+                if locked || text == nil {
+                    lockedTeaser
+                } else {
+                    Text(text ?? "")
+                        .font(Typography.bodyText)
+                        .foregroundStyle(Theme.goldLight)
+                        .multilineTextAlignment(.center)
+                }
+            }
+        }
+    }
+
+    /// Blurred teaser for free-tier locked sections; tapping routes to the paywall.
+    private var lockedTeaser: some View {
+        Button {
+            appState.showPaywall = true
+        } label: {
+            ZStack {
+                Text(placeholderProse)
+                    .font(Typography.bodyText)
+                    .foregroundStyle(Theme.goldLight)
+                    .multilineTextAlignment(.center)
+                    .blur(radius: 6)
+                    .accessibilityHidden(true)
+
+                VStack(spacing: 6) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 22))
+                    Text("Unlock with Premium")
+                        .font(Typography.bodyEmphasis)
+                }
+                .foregroundStyle(Theme.gold)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Locked. Unlock with Premium.")
+    }
+
+    private var placeholderProse: String {
+        "The road bends toward brighter seasons, and what you plant in quiet months will flower in full view. Watch for a door that opens twice."
+    }
+
+    private var keyInsightsCard: some View {
+        OrnateCard {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Spacer()
                     Sparkle(size: 10)
@@ -218,8 +268,9 @@ struct ReadingView: View {
                     Spacer()
                 }
                 ForEach(reading.content.keyInsights, id: \.self) { insight in
-                    HStack(alignment: .top, spacing: 8) {
-                        Sparkle(size: 9).padding(.top, 5)
+                    HStack(alignment: .top, spacing: 10) {
+                        Sparkle(size: 10)
+                            .padding(.top, 4)
                         Text(insight)
                             .font(Typography.bodyText)
                             .foregroundStyle(Theme.goldLight)
@@ -229,178 +280,36 @@ struct ReadingView: View {
         }
     }
 
-    @ViewBuilder
-    private var linesContent: some View {
-        ForEach(reading.content.lines.ordered, id: \.kind) { entry in
-            ReadingCard {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(entry.line.title.uppercased())
-                        .font(Typography.heading)
-                        .foregroundStyle(Theme.gold)
-                    Text(entry.line.subtitle)
-                        .font(Typography.caption)
-                        .foregroundStyle(Theme.goldLight.opacity(0.85))
-                    OrnamentDivider()
-                    Text(entry.line.body)
-                        .font(Typography.bodyText)
-                        .foregroundStyle(Theme.goldLight)
-                    if let traits = entry.line.traits, !traits.isEmpty {
-                        TraitChips(traits: traits)
+    // MARK: - Lines tab
+
+    private var linesTab: some View {
+        VStack(spacing: Theme.cardSpacing) {
+            ForEach(reading.content.lines.ordered, id: \.kind) { entry in
+                OrnateCard(contentPadding: 14) {
+                    VStack(spacing: 10) {
+                        HStack(spacing: 14) {
+                            IconMedallion(systemName: entry.kind.icon, diameter: 50)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.line.title.uppercased())
+                                    .font(Typography.heading)
+                                    .foregroundStyle(Theme.gold)
+                                Text(entry.line.subtitle)
+                                    .font(Typography.caption)
+                                    .foregroundStyle(Theme.goldLight.opacity(0.85))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        lineDetail(entry.line)
                     }
                 }
             }
         }
-    }
-
-    private func timelineCard(_ title: String, text: String?, locked: Bool) -> some View {
-        ReadingCard {
-            VStack(spacing: 8) {
-                Text(title)
-                    .font(Typography.displaySmall)
-                    .kerning(1.5)
-                    .foregroundStyle(Theme.gold)
-                if locked || text == nil {
-                    LockedTeaser { appState.showPaywall = true }
-                } else {
-                    Text(text ?? "")
-                        .font(Typography.bodyText)
-                        .foregroundStyle(Theme.goldLight)
-                        .multilineTextAlignment(.center)
-                }
-            }
-        }
-    }
-
-    // MARK: - Debug entry points
-
-    private static var initialTab: Tab {
-        #if DEBUG
-        switch ProcessInfo.processInfo.environment["DEBUG_ROUTE"] {
-        case "reading-indepth": return .inDepth
-        case "reading-lines":   return .lines
-        default:                return .overview
-        }
-        #else
-        return .overview
-        #endif
-    }
-
-    private static var initialDetail: PalmLine.Kind? {
-        #if DEBUG
-        return ProcessInfo.processInfo.environment["DEBUG_ROUTE"] == "reading-detail" ? .life : nil
-        #else
-        return nil
-        #endif
+        .padding(.horizontal, 24)
     }
 }
 
-/// Simple bordered card for the scrolling reading tabs, styled to sit on the ornate frame.
-struct ReadingCard<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        content
-            .padding(14)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color.black.opacity(0.42))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(Theme.gold.opacity(0.55), lineWidth: 1)
-                    )
-            )
-    }
-}
-
-/// Detail sheet for one line.
-struct LineDetailSheet: View {
-    let kind: PalmLine.Kind
-    let line: PalmLine
-    let isFree: Bool
-    let onUnlock: () -> Void
-
-    var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 14) {
-                IconMedallion(systemName: kind.icon, diameter: 84)
-                    .padding(.top, 20)
-
-                Text(kind.displayTitle)
-                    .font(Typography.title)
-                    .foregroundStyle(Theme.goldBevel)
-
-                Text(line.subtitle)
-                    .font(Typography.bodyText)
-                    .foregroundStyle(Theme.goldLight.opacity(0.85))
-
-                OrnamentDivider().padding(.horizontal, 60)
-
-                ReadingCard {
-                    Text(line.body)
-                        // Larger than standard body copy: the sheet exists to be read.
-                        .font(.custom("AlegreyaSans-Regular", size: 21, relativeTo: .body))
-                        .lineSpacing(3)
-                        .foregroundStyle(Theme.goldLight)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.horizontal, 18)
-
-                if let traits = line.traits, !traits.isEmpty {
-                    TraitChips(traits: traits).padding(.horizontal, 18)
-                } else if isFree {
-                    Button(action: onUnlock) {
-                        Label("Unlock traits with Premium", systemImage: "lock.fill")
-                            .font(Typography.bodyEmphasis)
-                            .foregroundStyle(Theme.gold)
-                    }
-                }
-            }
-            .padding(.bottom, 28)
-        }
-        .screenBackground()
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-    }
-}
-
-extension PalmLine.Kind {
-    var displayTitle: String {
-        switch self {
-        case .life:  return "LIFE LINE"
-        case .head:  return "HEAD LINE"
-        case .heart: return "HEART LINE"
-        case .fate:  return "FATE LINE"
-        }
-    }
-}
-
-/// Blurred locked teaser routing to the paywall.
-struct LockedTeaser: View {
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            ZStack {
-                Text("The road bends toward brighter seasons, and what you plant in quiet months will flower in full view.")
-                    .font(Typography.bodyText)
-                    .foregroundStyle(Theme.goldLight)
-                    .multilineTextAlignment(.center)
-                    .blur(radius: 6)
-                    .accessibilityHidden(true)
-                VStack(spacing: 6) {
-                    Image(systemName: "lock.fill").font(.system(size: 22))
-                    Text("Unlock with Premium").font(Typography.bodyEmphasis)
-                }
-                .foregroundStyle(Theme.gold)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Locked. Unlock with Premium.")
-    }
-}
-
-struct TraitChips: View {
+/// Trait chips laid out in rows.
+private struct FlowTraits: View {
     let traits: [String]
 
     var body: some View {
@@ -454,16 +363,21 @@ struct FlowLayout: Layout {
         var rows: [Row] = []
         var current = Row()
         var x: CGFloat = 0
+
         for (index, subview) in subviews.enumerated() {
             let size = subview.sizeThatFits(.unspecified)
             if x + size.width > maxWidth, !current.indices.isEmpty {
-                rows.append(current); current = Row(); x = 0
+                rows.append(current)
+                current = Row()
+                x = 0
             }
             current.indices.append(index)
             current.height = max(current.height, size.height)
             x += size.width + spacing
         }
-        if !current.indices.isEmpty { rows.append(current) }
+        if !current.indices.isEmpty {
+            rows.append(current)
+        }
         return rows
     }
 }

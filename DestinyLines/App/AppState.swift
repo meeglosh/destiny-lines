@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// App-wide session, tab, and flow-navigation state.
+/// App-wide session, entitlement, and navigation state.
 @Observable
 @MainActor
 final class AppState {
@@ -16,21 +16,17 @@ final class AppState {
 
     var phase: Phase = .launching
 
-    // MARK: - Top-level tabs (global nav bar)
-
-    // READ is a normal resting tab: MainShell shows CaptureView as its tab root.
-    var tab: MainTab = .home
-
-    // MARK: - Flow routes (pushed over the shell; nav bar not shown)
+    // MARK: - Navigation
 
     enum Route: Hashable {
         case capture
-        case photoLibrary
         case align(source: CaptureSource)
         case analyzing(objectKey: String)
         case rejection(RejectionReason)
         case reading(Reading)
+        case history
         case share(Reading)
+        case settings
         case privacyExplainer
     }
 

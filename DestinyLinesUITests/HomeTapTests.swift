@@ -87,47 +87,27 @@ final class ArtHotspotTests: XCTestCase {
 
     // MARK: - Global navigation
 
-    func testNavBarReachesEveryTopLevelScreen() throws {
+    /// Home's menu reaches every top-level screen.
+    ///
+    /// Replaces the nav-bar walk: navigation is route-based from the Home menu again, so
+    /// there is no tab bar and no INSIGHTS destination.
+    func testHomeMenuReachesEveryTopLevelScreen() throws {
         let app = launch("home")
         assertControlsAreSane(app)
 
-        app.buttons["History"].tap()
-        XCTAssertTrue(app.buttons["New Reading"].waitForExistence(timeout: 5),
-                      "History tab did not appear")
+        button(containing: "MY READINGS", in: app).tap()
+        XCTAssertTrue(element(containing: "NEW READING", in: app).waitForExistence(timeout: 5),
+                      "MY READINGS did not open History")
 
-        app.buttons["Insights"].tap()
-        XCTAssertTrue(element(containing: "Your insights", in: app).waitForExistence(timeout: 5),
-                      "Insights tab did not appear")
+        // History carries the comp's own tab bar rather than a back button; HOME pops
+        // the stack.
+        app.buttons["Home"].tap()
+        XCTAssertTrue(button(containing: "MY READINGS", in: app).waitForExistence(timeout: 5),
+                      "History's HOME tab did not return to the menu")
 
-        app.buttons["Settings"].tap()
+        button(containing: "SETTINGS", in: app).tap()
         XCTAssertTrue(element(containing: "RESTORE PURCHASES", in: app).waitForExistence(timeout: 5),
-                      "Settings tab did not appear")
-
-        app.buttons["Home"].tap()
-        XCTAssertTrue(app.buttons["New Reading"].waitForExistence(timeout: 5),
-                      "Home tab did not return")
-    }
-
-    /// READ is a normal resting tab (it shows Capture as the tab root), not a push — so
-    /// the global nav bar stays up, and there's no back button since there's nothing to
-    /// pop back to.
-    func testReadIsATabThatKeepsNavVisible() throws {
-        let app = launch("home")
-        app.buttons["Read"].tap()
-
-        XCTAssertTrue(element(containing: "CHOOSE FROM PHOTOS", in: app).waitForExistence(timeout: 5),
-                      "READ did not show the capture screen")
-        XCTAssertTrue(app.buttons["Insights"].isHittable,
-                      "The nav bar should stay visible — READ is a tab, not a pushed flow screen")
-        XCTAssertFalse(app.buttons["Back"].exists,
-                       "The READ tab root has nothing to pop back to, so it shouldn't show a back button")
-
-        // The plate should now rest on READ like any other tab.
-        app.buttons["Home"].tap()
-        XCTAssertTrue(app.buttons["New Reading"].waitForExistence(timeout: 5))
-        app.buttons["Read"].tap()
-        XCTAssertTrue(element(containing: "CHOOSE FROM PHOTOS", in: app).waitForExistence(timeout: 5),
-                      "READ did not return to the capture screen")
+                      "SETTINGS did not open Settings")
     }
 
     // MARK: - Screens
@@ -152,25 +132,35 @@ final class ArtHotspotTests: XCTestCase {
         XCTAssertTrue(app.buttons["Back"].isHittable)
     }
 
-    func testCaptureCameraIsDirectAndPrivacyIsReachable() throws {
+    /// Capture reaches the camera, and the §6.1 privacy explainer is reachable.
+    ///
+    /// The explainer moved: the painted Capture screen linked to it directly, while this
+    /// flow reaches it from Settings -> YOUR PRIVACY, which is where §9.10 puts it. The
+    /// capture control is "CONTINUE" here rather than "Capture Palm".
+    func testCaptureReachesTheCameraAndPrivacyIsReachable() throws {
         let app = launch("capture")
         button(containing: "TAKE PHOTO", in: app).tap()
-        XCTAssertTrue(app.buttons["Capture Palm"].waitForExistence(timeout: 5))
+        XCTAssertTrue(button(containing: "CONTINUE", in: app).waitForExistence(timeout: 5),
+                      "Align screen's capture control missing")
         app.buttons["Back"].tap()
-        app.swipeUp()
-        button(containing: "Your photo & privacy", in: app).tap()
-        XCTAssertTrue(element(containing: "deleted immediately", in: app).waitForExistence(timeout: 5))
+
+        let settings = launch("settings")
+        button(containing: "YOUR PRIVACY", in: settings).tap()
+        XCTAssertTrue(element(containing: "deleted immediately", in: settings).waitForExistence(timeout: 5),
+                      "Privacy explainer did not open")
     }
 
-    func testRejectedPhotoOpensLibraryDirectly() throws {
+    /// A rejection offers both capture routes again.
+    ///
+    /// This flow returns to Capture's source picker rather than opening PhotosPicker
+    /// directly, which is one more tap than the painted build but is the original
+    /// design's own behaviour.
+    func testRejectedPhotoOffersBothCaptureRoutes() throws {
         let app = launch("rejection")
+        XCTAssertTrue(button(containing: "CHOOSE FROM PHOTOS", in: app).waitForExistence(timeout: 5))
         button(containing: "CHOOSE FROM PHOTOS", in: app).tap()
-        // PhotosPicker presents the system library immediately, without another
-        // source-selection tap. A cancel returns to a usable capture screen.
-        let cancel = app.buttons["Cancel"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 8))
-        cancel.tap()
-        XCTAssertTrue(button(containing: "TAKE PHOTO", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(button(containing: "TAKE PHOTO", in: app).waitForExistence(timeout: 5),
+                      "Rejection did not return to a usable capture screen")
     }
 
     func testReadingTabsSwitch() throws {
@@ -186,13 +176,13 @@ final class ArtHotspotTests: XCTestCase {
                       "LINES did not show line bodies")
     }
 
-    func testInsightsOpensItsSourceReading() throws {
+    /// §9.7: INSIGHTS must not ship as a dead end while it has no content.
+    func testInsightsTabIsHiddenWhileItHasNoContent() throws {
         let app = launch("history")
-        app.buttons["Insights"].tap()
-        let sourceReading = app.buttons["View Your Reading"]
-        XCTAssertTrue(sourceReading.waitForExistence(timeout: 5))
-        sourceReading.tap()
-        XCTAssertTrue(app.buttons["OVERVIEW"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["History"].waitForExistence(timeout: 5),
+                      "History tab bar missing")
+        XCTAssertFalse(app.buttons["Insights"].exists,
+                       "INSIGHTS is a placeholder and must stay hidden (§9.7)")
     }
 
     func testHistoryRowOpensReading() throws {
@@ -225,7 +215,21 @@ final class ArtHotspotTests: XCTestCase {
         let app = launch("paywall")
         assertControlsAreSane(app)
         XCTAssertTrue(app.buttons["Close"].isHittable, "Paywall close is not hittable")
-        XCTAssertTrue(app.buttons["Subscribe"].waitForExistence(timeout: 5))
+
+        // The CTA reflects what it will actually do: "Continue" with nothing selected,
+        // then "Subscribe" or "Start Free Trial" once a product is chosen. The painted
+        // build hardcoded it to "Subscribe" in every state, which made this assertion
+        // pass while the button misdescribed itself.
+        //
+        // Local StoreKit is broken on this toolchain (see StoreManagerTests), so no
+        // products load and only the resting label is reachable here. Skip rather than
+        // assert a state this environment cannot produce.
+        let resting = app.buttons["Continue"]
+        XCTAssertTrue(resting.waitForExistence(timeout: 5), "Paywall CTA missing")
+
+        guard app.buttons["Subscribe"].exists || app.buttons["Start Free Trial"].exists else {
+            throw XCTSkip("Local StoreKit configuration supplied no products — broken toolchain environment")
+        }
     }
 }
 

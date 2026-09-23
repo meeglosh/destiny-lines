@@ -1,57 +1,35 @@
 import SwiftUI
 
-/// Splash, then the main shell (tabbed top-level screens with the global nav bar), with
-/// flow screens pushed over it.
+/// Hosts the splash, then the navigation stack for the whole app.
 struct RootView: View {
     @Environment(AppState.self) private var appState
     @Environment(ReadingStore.self) private var readingStore
 
-    /// Black curtain used to cross the splash → Home boundary as a fade rather than a cut.
-    @State private var curtain: Double = 0
-
     var body: some View {
         @Bindable var appState = appState
 
-        ZStack {
-            Group {
-                switch appState.phase {
-                case .launching:
-                    SplashView { beginTransitionToHome() }
-                case .ready, .offline:
-                    NavigationStack(path: $appState.path) {
-                        MainShell()
-                            .navigationDestination(for: AppState.Route.self) { route in
-                                destination(for: route)
-                            }
-                    }
-                    .tint(Theme.gold)
+        Group {
+            switch appState.phase {
+            case .launching:
+                SplashView {
+                    appState.phase = .ready
                 }
+            case .ready, .offline:
+                NavigationStack(path: $appState.path) {
+                    HomeView()
+                        .navigationDestination(for: AppState.Route.self) { route in
+                            destination(for: route)
+                        }
+                }
+                .tint(Theme.gold)
             }
-            .accessibilityHidden(appState.showPaywall)
-
-            Color.black
-                .ignoresSafeArea()
-                .opacity(curtain)
-                .allowsHitTesting(false)
         }
-        .fullScreenCover(isPresented: $appState.showPaywall) {
+        .sheet(isPresented: $appState.showPaywall) {
             PaywallView()
         }
         .task { applyDebugRoute() }
     }
 
-    private func beginTransitionToHome() {
-        Task { @MainActor in
-            withAnimation(.easeIn(duration: 0.45)) { curtain = 1 }
-            try? await Task.sleep(for: .milliseconds(460))
-            appState.phase = .ready
-            try? await Task.sleep(for: .milliseconds(80))
-            withAnimation(.easeOut(duration: 0.55)) { curtain = 0 }
-        }
-    }
-
-    /// Screenshot calibration: DEBUG_ROUTE jumps straight to a screen, seeding a sample
-    /// reading when one is needed. Debug builds only.
     private func applyDebugRoute() {
         #if DEBUG
         guard let route = ProcessInfo.processInfo.environment["DEBUG_ROUTE"] else { return }
@@ -94,10 +72,9 @@ struct RootView: View {
         )
 
         switch route {
-        case "home": appState.tab = .home
-        case "read": appState.tab = .read
-        case "insights": appState.tab = .insights
-        case "settings": appState.tab = .settings
+        case "home": break   // Home is the stack root
+        case "read": appState.navigate(.capture)
+        case "settings": appState.navigate(.settings)
         case "capture": appState.navigate(.capture)
         case "align": appState.navigate(.align(source: .camera))
         case "analyzing": appState.navigate(.analyzing(objectKey: "debug"))
@@ -113,50 +90,36 @@ struct RootView: View {
             if route == "share" { appState.navigate(.share(sample)) }
         case "history":
             if readingStore.readings.isEmpty { readingStore.add(sample) }
-            appState.tab = .history
-        case "history-empty": appState.tab = .history
+            appState.navigate(.history)
+        case "history-empty": appState.navigate(.history)
         case "paywall": appState.showPaywall = true
         default: break
         }
         #endif
     }
 
+
     @ViewBuilder
     private func destination(for route: AppState.Route) -> some View {
         switch route {
-        case .capture:            CaptureView()
-        case .photoLibrary:       CaptureView(opensLibraryOnAppear: true)
-        case .align(let source):  AlignHandView(source: source)
-        case .analyzing(let key): AnalyzingView(objectKey: key)
-        case .rejection(let r):   RejectionView(reason: r)
-        case .reading(let r):     ReadingView(reading: r)
-        case .share(let r):       ShareReadingView(reading: r)
-        case .privacyExplainer:   PrivacyExplainerView()
+        case .capture:
+            CaptureView()
+        case .align(let source):
+            AlignHandView(source: source)
+        case .analyzing(let objectKey):
+            AnalyzingView(objectKey: objectKey)
+        case .rejection(let reason):
+            RejectionView(reason: reason)
+        case .reading(let reading):
+            ReadingView(reading: reading)
+        case .history:
+            HistoryView()
+        case .share(let reading):
+            ShareReadingView(reading: reading)
+        case .settings:
+            SettingsView()
+        case .privacyExplainer:
+            PrivacyExplainerView()
         }
-    }
-}
-
-/// Top-level shell: the selected tab's screen with the painted nav bar over its foot.
-struct MainShell: View {
-    @Environment(AppState.self) private var appState
-
-    var body: some View {
-        @Bindable var appState = appState
-
-        VStack(spacing: 0) {
-            Group {
-                switch appState.tab {
-                case .home:     HomeView()
-                case .history:  HistoryView()
-                case .insights: InsightsView()
-                case .settings: SettingsView()
-                case .read:     CaptureView(isTabRoot: true)
-                }
-            }
-
-            ArtNavBar(selection: $appState.tab)
-        }
-        .background(Theme.background.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
     }
 }

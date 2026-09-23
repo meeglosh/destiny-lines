@@ -1,47 +1,71 @@
 import SwiftUI
 
-/// Launch screen over the painted splash background — the wordmark, hand and tagline are
-/// all painted. This adds only the progress indicator, performs anonymous sign-in, and
-/// holds for a minimum of 3 seconds so it never flashes past (§9.1).
+/// Launch screen per DL-splashScreen.png: wordmark over an ornate dark stage,
+/// banner tagline, and a slim progress bar with "SEEING POSSIBILITIES...".
+/// Performs anonymous sign-in and entitlement refresh; visible ≥1.2s so it never flashes.
 struct SplashView: View {
     let onFinished: () -> Void
 
     @State private var progress: CGFloat = 0.05
 
     var body: some View {
-        ArtScreen(image: "bg_splash", cover: true, ignoresSafeAreaEdges: .all) { art in
-            VStack(spacing: art.frame.height * 0.010) {
+        VStack(spacing: 0) {
+            Spacer()
+
+            VStack(spacing: 6) {
+                Text("DESTINY")
+                    .font(Typography.wordmark)
+                Text("LINES")
+                    .font(Typography.wordmark)
+            }
+            .foregroundStyle(Theme.goldBevel)
+            .shadow(color: Theme.glow.opacity(0.45), radius: 16)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Destiny Lines")
+
+            Spacer().frame(height: 26)
+
+            // Ornate hand emblem between lanterns, simplified from the comp's illustration.
+            IconMedallion(systemName: "hand.raised.fill", diameter: 120)
+                .shadow(color: Theme.glow.opacity(0.35), radius: 22)
+
+            Spacer().frame(height: 30)
+
+            BannerHeader(title: "YOUR FUTURE IS IN YOUR HANDS")
+                .padding(.horizontal, 40)
+
+            Spacer()
+
+            VStack(spacing: 12) {
+                OrnamentDivider()
+                    .padding(.horizontal, 90)
+
                 Text("SEEING POSSIBILITIES...")
-                    .font(.custom("Baskerville-Bold", size: art.fontSize(0.0125)))
-                    .kerning(1.6)
-                    .foregroundStyle(Theme.gold.opacity(0.9))
+                    .font(Typography.displaySmall)
+                    .kerning(2)
+                    .foregroundStyle(Theme.gold)
 
                 ProgressView(value: progress)
                     .progressViewStyle(.linear)
                     .tint(Theme.gold)
-                    .frame(width: art.frame.width * 0.42)
+                    .frame(width: 200)
             }
-            .artFrame(art.rect(0.20, 0.905, 0.60, 0.06))
-            .accessibilityLabel("Seeing possibilities")
+            .padding(.bottom, 60)
         }
+        .screenBackground()
         .task { await start() }
-        .onAppear {
-            withAnimation(.easeInOut(duration: 2.4)) { progress = 0.9 }
-        }
     }
 
-    /// Minimum time on screen — long enough to read the booth and hear the music start.
-    private static let minimumDisplay: Duration = .milliseconds(500)
-
     private func start() async {
-        // Sign-in runs alongside the floor, so a slow network can extend the splash but
-        // a fast one can never cut it short.
-        async let floor: Void = { try? await Task.sleep(for: Self.minimumDisplay) }()
+        withAnimation(.easeInOut(duration: 1.1)) { progress = 0.85 }
+
+        // Floor of 1.2s so the splash never flashes (§9.1), in parallel with real work.
+        async let floor: Void = { try? await Task.sleep(for: .seconds(1.2)) }()
         async let session: Void = { try? await APIClient.shared.ensureSession() }()
         _ = await (floor, session)
 
         withAnimation(.easeOut(duration: 0.2)) { progress = 1 }
-        try? await Task.sleep(for: .milliseconds(180))
+        try? await Task.sleep(for: .seconds(0.2))
         onFinished()
     }
 }

@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Baskerville is supplied by iOS; Alegreya Sans is bundled under the OFL.
-/// Live serif lettering follows the engraved reference artwork.
-/// Shared text styles use relative sizing where layout permits Dynamic Type.
+/// Two faces, both OFL-licensed (licenses in DestinyLines/Resources/Fonts):
+/// - Rye — the western carnival display face for headers and wordmarks, always caps.
+/// - Alegreya Sans — the humanist sans for body copy and UI chrome.
+///
+/// Everything routes through `relativeTo:` so Dynamic Type scales the custom faces.
 enum Typography {
 
-    private static let display = "Baskerville-Bold"
+    private static let display = "Rye-Regular"
     private static let body = "AlegreyaSans-Regular"
     private static let bodyMedium = "AlegreyaSans-Medium"
     private static let bodyBold = "AlegreyaSans-Bold"

@@ -1,5 +1,81 @@
 # HANDOFF — Destiny Lines session state
 
+## September 23 — TestFlight 1.0 (7), the drawn UI
+
+Version **1.0 (7)** carries the restored drawn UI and route-based flow. Archive verified
+as build 7 / `com.destiny-lines.app` before export. Full suite green beforehand: 15 tests,
+0 failures, 4 skipped (3 StoreKit toolchain + the paywall product-dependent assertion).
+
+Screenshots of every screen are in `screenshots/native/`. Align is captured with the
+camera permission prompt showing, which is unavoidable: the simulator has no camera.
+
+One screenshot trap worth knowing: an unanswered camera permission alert is re-presented
+by SpringBoard on every subsequent launch, so it bleeds into screenshots of unrelated
+screens and looks exactly like the app requesting the camera on Home. `simctl privacy
+grant` does not clear it; `simctl erase` does. Capture Align last.
+
+## September 23 — the painted UI is retired; back to the drawn design system
+
+The owner judged the experience had suffered under the bitmap carnival elements and asked
+whether the original UI was still usable. It is: `71af18a` ("Build design system and all
+app screens") still compiles and runs unchanged on today's toolchain, and it draws the
+full carnival look — arch, marquee bulbs, ribbon banner, hand medallion, ornate plates —
+in SwiftUI. The aesthetic and the flexibility were never in tension. `51f2aea` ("Use the
+design comps directly as the app UI") replaced that working implementation one commit
+later, and the painful parts since all follow from it.
+
+The owner then approved restoring the whole UX and flow, not just the visuals. Done on
+`ui/native-design-system`. See `REDESIGN.md` for the full rationale and the keep/drop list.
+
+**Flow change to be aware of:** the global five-tab nav bar is gone. Navigation is
+route-based from the Home menu again (MY READINGS / SHARE / SETTINGS), which is the
+original design. History keeps the tab bar drawn in its own comp, but scoped to that
+screen rather than global.
+
+**INSIGHTS is now hidden.** It still existed in the restored build as a tab whose only
+content was a "coming later" placeholder — exactly the dead end §9.7 says to hide rather
+than ship. The view and its enum case remain, so restoring it is a one-line change. This
+also closes the §14 open question about what INSIGHTS should contain: nothing ships until
+there is an answer.
+
+**Kept from the painted era**, because it is correctness rather than styling: the whole
+Cloudflare/Neon backend, the Gate 1 telemetry, `ImageProcessor`'s calibration wiring and
+`HandDetection` confidence and `crop(_:toAspect:)`, the WYSIWYG capture crop, this
+morning's rejection copy, and the camera-guide transparency regression test.
+
+**The WYSIWYG crop still matters.** The drawn viewfinder is `.resizeAspectFill` as well,
+so it has the same mismatch the painted one had: the preview shows a centre crop of the
+sensor feed while the captured still does not, and Gate 1 would judge pixels the user
+never framed. The drawn viewfinder's width is flexible, so its aspect is measured with a
+`GeometryReader` rather than hardcoded as it was against the fixed bitmap.
+
+**Removed:** `AmbientArtworkTests` (tested deleted bitmap lighting). The painted assets
+(`bg_*`, `btn_*`, `nav_*`, `hand_guide`) are still bundled and still guarded by
+`ArtAssetTests`, but nothing references them. Pruning them would cut app size and is a
+safe follow-up, deliberately not done here.
+
+**A systemic accessibility gap surfaced while re-greening the tests.** The carnival
+lettering means display titles are written in caps, and the drawn components pass that
+string straight through as the button's accessibility label — so VoiceOver reads the
+shouted form, and some voices spell caps out letter by letter. Fixed on
+`PrimaryCTAButton`, the paywall CTA (which also announced nothing at all while
+purchasing) and the two share actions, each with an explicit `.accessibilityLabel`. The
+same pattern almost certainly remains elsewhere; `ListRow` combines children, so it reads
+its caps title too. Worth sweeping as part of the accessibility pass rather than
+one-off — the rule is that any view rendering a capitalised display title needs an
+explicit label.
+
+**The paywall CTA was lying.** The painted build hardcoded `ctaTitle` to "Subscribe" in
+every state, so the button said Subscribe with nothing selected and never showed "Start
+Free Trial" — despite the 3-day trial being what §7.6's yearly plan sells on. The drawn
+version reflects real state ("Continue" / "Subscribe" / "Start Free Trial"), and
+`testPaywallControlsAreSane` was updated: it asserted the hardcoded string, which is why
+it had always passed.
+
+**This should unblock the accessibility pass** (open item, CLAUDE.md §13 step 14). It was
+never started because fixed painted layouts had nowhere for large text to grow; Rye is
+restored with everything routed through `relativeTo:`, and every screen scrolls.
+
 ## September 23 — TestFlight 1.0 (6)
 
 Version **1.0 (6)** carries both of today's client-side changes: the rewritten rejection

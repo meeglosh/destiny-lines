@@ -1,4 +1,56 @@
-# Destiny Lines — carnival restoration
+# Destiny Lines — UI direction
+
+## September 23 — back to the drawn design system
+
+The painted-bitmap direction is retired. The app is composed from the SwiftUI component
+set again: `MarqueeFrame`, `BannerHeader`, `OrnateCard`, `PrimaryCTAButton`, `ListRow`,
+`SegmentedTabs`, over `Theme` and `Typography` — which is exactly the list CLAUDE.md §11
+specifies and has specified all along.
+
+**Why.** The owner judged that the experience had suffered under the bitmap elements. The
+history supports that reading: `51f2aea` ("Use the design comps directly as the app UI")
+replaced a working drawn implementation one commit after it was built, and everything
+painful since followed from it. Every label had to be positioned by hand-measured
+fractions of a fixed-aspect background (`art.rect(0.255, 0.630, …)`), so the layout could
+not reflow — Dynamic Type had nowhere to grow, each device aspect needed its margins
+re-measured into `ArtInsets`, and re-exported art meant re-measuring again. §11's
+accessibility requirements were unreachable by construction, which is why the
+accessibility pass never started.
+
+The carnival look was never the problem. `71af18a` proves it: the arch, marquee bulbs,
+ribbon banner, hand medallion and ornate plates are all drawn, and that build still
+compiles and runs on today's toolchain unchanged. The aesthetic and the flexibility were
+never in tension; the bitmaps were one way to reach the aesthetic, and the costly one.
+
+**What came back.** The original screens and flow in full, at the owner's direction —
+including route-based navigation from the Home menu rather than the five-tab bar, and
+Rye restored as the display face with everything routed through `relativeTo:` so Dynamic
+Type scales the custom faces again. The painted build had downgraded that to Baskerville
+with scaling only "where layout permits", because the layout did not permit.
+
+**What was kept from the painted era**, because it is correctness rather than styling:
+
+- The Cloudflare Worker / Neon backend in full, and the Gate 1 telemetry reporting.
+- `ImageProcessor`: the calibration-harness threshold wiring, `HandDetection` with its
+  confidence, and `crop(_:toAspect:)`.
+- The WYSIWYG capture crop. The drawn viewfinder is `.resizeAspectFill` too, so it has
+  the same mismatch the painted one had — the preview shows a centre crop of the sensor
+  feed while the captured still does not. Its width is flexible, so the aspect is
+  measured with a `GeometryReader` rather than hardcoded.
+- This morning's rejection copy: `message` + `guidance`, `.handNotFound`, and the
+  "NO READING YET" title.
+- The camera-guide transparency test, rewritten against the drawn `HandGuideOverlay`. The
+  original alpha-flattening cause is gone, but the property it protected — the camera
+  must show through the guide — is what shipped a black preview in build 2.
+
+**Dropped:** `AmbientArtworkTests`, which tested deleted bitmap lighting. The painted
+assets (`bg_*`, `btn_*`, `nav_*`, `hand_guide`) are still bundled and still guarded by
+`ArtAssetTests`, though nothing references them now; pruning them would cut app size and
+is a safe follow-up.
+
+---
+
+# Destiny Lines — carnival restoration (historical)
 
 The current branch follows the original references in `img/`: illuminated carnival arches, red curtains, engraved gold, parchment banners, illustrated palm medallions, and ornate buttons. The calmer journal direction was superseded at the owner's request.
 
