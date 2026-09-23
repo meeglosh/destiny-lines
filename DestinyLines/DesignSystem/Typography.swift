@@ -1,44 +1,52 @@
 import SwiftUI
 
-/// Two faces, both OFL-licensed (licenses in DestinyLines/Resources/Fonts):
-/// - Rye — the western carnival display face for headers and wordmarks, always caps.
-/// - Alegreya Sans — the humanist sans for body copy and UI chrome.
+/// Type scale ported from `styles/commonStyles.ts`.
 ///
-/// Everything routes through `relativeTo:` so Dynamic Type scales the custom faces.
+/// Space Grotesk (OFL) is the display face, used for titles exactly where the original
+/// set `fontFamily: 'SpaceGrotesk'`. Everything else is the system face, which is what
+/// React Native falls back to when no family is named — so matching it means *not*
+/// choosing a custom body font.
+///
+/// Every style is `relativeTo:` a text style so Dynamic Type scales it. The original
+/// used fixed pixel sizes; honouring the design at one size while remaining legible at
+/// others is the point of §11's accessibility requirement.
 enum Typography {
 
-    private static let display = "Rye-Regular"
-    private static let body = "AlegreyaSans-Regular"
-    private static let bodyMedium = "AlegreyaSans-Medium"
-    private static let bodyBold = "AlegreyaSans-Bold"
+    private static let display = "SpaceGrotesk-Bold"
+    private static let displayRegular = "SpaceGrotesk-Regular"
 
-    /// Giant wordmark ("DESTINY LINES" on Home).
-    static var wordmark: Font { .custom(display, size: 40, relativeTo: .largeTitle) }
+    /// `commonStyles.title` — 32/800, Space Grotesk.
+    static let title = Font.custom(display, size: 32, relativeTo: .largeTitle)
 
-    /// Screen titles in banners ("CAPTURE YOUR HAND").
-    static var title: Font { .custom(display, size: 26, relativeTo: .title) }
+    /// A step down for screen headers that sit above dense content.
+    static let titleSmall = Font.custom(display, size: 24, relativeTo: .title)
 
-    /// Section headers and card titles ("LIFE LINE", "MY READINGS" rows).
-    static var heading: Font { .custom(display, size: 19, relativeTo: .title3) }
+    /// `commonStyles.subtitle` — 20/600. System face.
+    static let subtitle = Font.system(size: 20, weight: .semibold)
 
-    /// CTA button labels ("NEW READING").
-    static var cta: Font { .custom(display, size: 24, relativeTo: .title2) }
+    /// `commonStyles.text` — 16/400, line height 24.
+    static let body = Font.system(size: 16, weight: .regular)
 
-    /// Smaller display accents (tab labels, badges, prices).
-    static var displaySmall: Font { .custom(display, size: 13, relativeTo: .footnote) }
+    /// `commonStyles.textSecondary` — 14/400, line height 20.
+    static let secondary = Font.system(size: 14, weight: .regular)
 
-    /// Standard body copy.
-    static var bodyText: Font { .custom(body, size: 17, relativeTo: .body) }
+    /// `buttonStyles.text` — 16/600.
+    static let button = Font.system(size: 16, weight: .semibold)
 
-    /// Emphasized body copy.
-    static var bodyEmphasis: Font { .custom(bodyMedium, size: 17, relativeTo: .body) }
+    /// Form field labels — 14/600.
+    static let label = Font.system(size: 14, weight: .semibold)
 
-    /// Bold body, list-row titles when not display face.
-    static var bodyStrong: Font { .custom(bodyBold, size: 17, relativeTo: .body) }
+    /// The numerals in the readings-remaining meter.
+    static let meterValue = Font.custom(display, size: 28, relativeTo: .title)
 
-    /// Subtitles under row titles, captions.
-    static var caption: Font { .custom(body, size: 14, relativeTo: .subheadline) }
+    /// Small caps-ish supporting text (badges, footnotes).
+    static let caption = Font.system(size: 12, weight: .medium)
 
-    /// Fine print (disclaimers, privacy lines).
-    static var fine: Font { .custom(body, size: 12, relativeTo: .caption) }
+    // MARK: - Line heights
+
+    /// `commonStyles.text` sets lineHeight 24 against a 16pt font; SwiftUI expresses the
+    /// difference as extra spacing rather than a total.
+    static let bodyLineSpacing: CGFloat = 8
+    /// lineHeight 20 against 14pt.
+    static let secondaryLineSpacing: CGFloat = 6
 }

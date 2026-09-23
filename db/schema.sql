@@ -15,9 +15,17 @@
 create table if not exists profiles (
   id                      uuid primary key default gen_random_uuid(),
   created_at              timestamptz not null default now(),
-  -- SHA-256 of the device secret held in the iOS Keychain. The secret itself is
-  -- never stored, so a database leak cannot be replayed as a login.
+  -- SHA-256 of the session secret held in the iOS Keychain. The secret itself is
+  -- never stored, so a database leak cannot be replayed as a login. Issued by
+  -- /auth/anonymous, /auth/signup and /auth/signin alike, so all three produce the same
+  -- session shape and share one token-exchange path.
   device_secret_hash      text not null,
+  -- Email account, when the profile has one. Null for anonymous profiles, so both kinds
+  -- coexist and an anonymous profile could later be upgraded in place.
+  email                   text unique,
+  -- PBKDF2-SHA256, stored as iterations:salt:hash. Workers have no bcrypt or argon2, and
+  -- PBKDF2 is the strong KDF that Web Crypto actually provides.
+  password_hash           text,
   free_readings_used      int  not null default 0,
   subscription_status     text not null default 'none'
                             check (subscription_status in ('none','trial','active','expired')),
@@ -82,3 +90,8 @@ create index if not exists moderation_events_user_gate_created
 
 -- Added 2026-09-23 alongside the Gate 1 telemetry endpoint. Safe to re-run.
 alter table moderation_events add column if not exists confidence real;
+
+-- Added 2026-09-23 with email accounts. Safe to re-run.
+alter table profiles add column if not exists email text unique;
+alter table profiles add column if not exists password_hash text;
+create index if not exists profiles_email on profiles (lower(email));

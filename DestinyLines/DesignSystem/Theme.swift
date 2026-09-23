@@ -1,84 +1,70 @@
 import SwiftUI
 
-/// Palette and metrics extracted from the comps in /img.
-/// The look is a vintage carnival fortune-teller booth: near-black wood, warm gold,
-/// deep stage-curtain reds, and incandescent bulb glows.
+/// Design tokens, ported exactly from the original app's `styles/commonStyles.ts`.
+///
+/// Deep indigo ground, lime primary, purple secondary, cyan highlight — the neon-mystic
+/// palette, not the carnival gold it replaced.
 enum Theme {
 
-    // MARK: - Colors
+    // MARK: - Palette (commonStyles.ts `colors`)
 
-    /// Near-black warm background, `#0D0A08`.
-    static let background = Color(red: 0x0D / 255, green: 0x0A / 255, blue: 0x08 / 255)
+    static let background = Color(hex: 0x120D2B)
+    static let card = Color(hex: 0x1E1A36)
+    static let text = Color.white
+    static let textSecondary = Color(hex: 0xA0AEC0)
+    static let primary = Color(hex: 0xB2FF59)
+    static let secondary = Color(hex: 0x7928CA)
+    static let accent = Color(hex: 0x4CAF50)
+    static let highlight = Color(hex: 0x64FFDA)
+    static let error = Color(hex: 0xFF3B30)
+    static let success = Color(hex: 0x34C759)
+    static let warning = Color(hex: 0xFF9500)
 
-    /// Slightly lifted panel background, the dark leather of card interiors.
-    static let panel = Color(red: 0x17 / 255, green: 0x11 / 255, blue: 0x0C / 255)
-
-    /// Primary gold, `#D9A441` — frames, icons, display type.
-    static let gold = Color(red: 0xD9 / 255, green: 0xA4 / 255, blue: 0x41 / 255)
-
-    /// Light gold, `#F0D9A8` — body text on dark, subtitles.
-    static let goldLight = Color(red: 0xF0 / 255, green: 0xD9 / 255, blue: 0xA8 / 255)
-
-    /// Deep engraved gold for borders that sit behind brighter elements.
-    static let goldDark = Color(red: 0x8A / 255, green: 0x62 / 255, blue: 0x28 / 255)
-
-    /// Deep red CTA fill, `#8C2318`.
-    static let ctaRed = Color(red: 0x8C / 255, green: 0x23 / 255, blue: 0x18 / 255)
-
-    /// Curtain crimson, `#4A0F0C` — deep red backgrounds, selected tab fill.
-    static let crimson = Color(red: 0x4A / 255, green: 0x0F / 255, blue: 0x0C / 255)
-
-    /// Warm amber bulb glow, `#FFB84D`, used at low opacity for halos.
-    static let glow = Color(red: 0xFF / 255, green: 0xB8 / 255, blue: 0x4D / 255)
-
-    /// Muted parchment for ribbon banners.
-    static let parchment = Color(red: 0xE8 / 255, green: 0xD5 / 255, blue: 0xA9 / 255)
-
-    /// Ink brown used for text on parchment.
-    static let ink = Color(red: 0x3A / 255, green: 0x27 / 255, blue: 0x12 / 255)
+    /// Lime at 20% — the hairline on `glassCard` and on form inputs.
+    static let hairline = primary.opacity(0.2)
+    /// Lime at 10% — the card glow.
+    static let cardGlow = primary.opacity(0.1)
+    /// `glassCard`'s translucent fill: rgba(30, 26, 54, 0.8).
+    static let glass = card.opacity(0.8)
 
     // MARK: - Gradients
 
-    /// Full-screen background: warm dark-brown vignette over near-black.
-    static var backgroundGradient: RadialGradient {
-        RadialGradient(
-            colors: [Color(red: 0x2A / 255, green: 0x1A / 255, blue: 0x10 / 255), background],
-            center: .center,
-            startRadius: 40,
-            endRadius: 460
-        )
-    }
+    /// The screen wash used behind intro, auth and the paywall:
+    /// background → secondary → background, on the leading-top to trailing-bottom
+    /// diagonal, matching `LinearGradient` with start {0,0} end {1,1}.
+    static let screenGradient = LinearGradient(
+        colors: [background, secondary, background],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
 
-    /// Vertical sheen for gold frames and bevels.
-    static var goldBevel: LinearGradient {
-        LinearGradient(
-            colors: [goldLight, gold, goldDark],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
-    /// Red CTA plate fill with a darker base.
-    static var ctaFill: LinearGradient {
-        LinearGradient(
-            colors: [ctaRed, Color(red: 0x5E / 255, green: 0x14 / 255, blue: 0x0D / 255)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
-    /// Curtain-red panel fill (yearly plan card, banners).
-    static var crimsonFill: LinearGradient {
-        LinearGradient(
-            colors: [Color(red: 0x63 / 255, green: 0x17 / 255, blue: 0x11 / 255), crimson],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
+    /// A quieter version for screens that carry dense content over it.
+    static let subtleGradient = LinearGradient(
+        colors: [background, secondary.opacity(0.35), background],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
 
     // MARK: - Metrics
 
-    static let cornerRadius: CGFloat = 14
+    /// `commonStyles.card` / `glassCard` corner radius.
+    static let cardRadius: CGFloat = 16
+    /// `buttonStyles` corner radius.
+    static let buttonRadius: CGFloat = 12
+    /// `commonStyles.content` horizontal padding.
     static let screenPadding: CGFloat = 20
-    static let cardSpacing: CGFloat = 14
+    static let cardPadding: CGFloat = 20
+}
+
+extension Color {
+    /// 0xRRGGBB literal, so the tokens above read like the source they came from.
+    init(hex: UInt32) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: 1
+        )
+    }
 }

@@ -8,6 +8,7 @@ import type { Env } from "./lib/env.ts";
 import { json } from "./lib/json.ts";
 import { analyzePalm } from "./routes/analyzePalm.ts";
 import { anonymous, token } from "./routes/auth.ts";
+import { me, signIn, signUp } from "./routes/account.ts";
 import { deleteAccount } from "./routes/deleteAccount.ts";
 import { gate1Rejected } from "./routes/gate1Rejected.ts";
 import { listReadings } from "./routes/readings.ts";
@@ -19,6 +20,9 @@ type Handler = (req: Request, env: Env) => Promise<Response>;
 const ROUTES: Record<string, { method: string; handler: Handler }> = {
   "/auth/anonymous":      { method: "POST", handler: anonymous },
   "/auth/token":          { method: "POST", handler: token },
+  "/auth/signup":         { method: "POST", handler: signUp },
+  "/auth/signin":         { method: "POST", handler: signIn },
+  "/me":                  { method: "GET",  handler: me },
   "/request-upload":      { method: "POST", handler: requestUpload },
   "/gate1-rejected":      { method: "POST", handler: gate1Rejected },
   "/analyze-palm":        { method: "POST", handler: analyzePalm },

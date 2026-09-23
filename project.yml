@@ -29,6 +29,11 @@ targets:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts:
+          # Space Grotesk is the display face of the restored design (OFL, licence in
+          # Resources/Fonts/OFL-SpaceGrotesk.txt). Rye and Alegreya are kept for now so
+          # the carnival branch still builds; drop them once this direction is settled.
+          - SpaceGrotesk-Regular.otf
+          - SpaceGrotesk-Bold.otf
           - Rye-Regular.ttf
           - AlegreyaSans-Regular.ttf
           - AlegreyaSans-Medium.ttf
