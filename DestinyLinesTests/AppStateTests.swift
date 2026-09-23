@@ -11,31 +11,44 @@ struct AppStateTests {
         #expect(state.showPaywall == false)
     }
 
-    @Test func showReadingResetsPathToSingleReadingRoute() {
+    @Test func entryPhaseFollowsStoredProgress() {
         let state = AppState()
-        state.navigate(.capture)
-        state.navigate(.align(source: .camera))
+        state.hasSeenIntro = false
+        state.hasAcceptedTerms = false
+        #expect(state.entryPhase(isSignedIn: false) == .intro)
 
-        let reading = Reading(
-            id: UUID(),
-            createdAt: .now,
-            tier: .free,
-            content: ReadingContent(
-                version: 1,
-                tier: .free,
-                summary: "s",
-                lines: PalmLines(
-                    life: PalmLine(title: "Life Line", subtitle: "s", body: "b", traits: nil),
-                    head: PalmLine(title: "Head Line", subtitle: "s", body: "b", traits: nil),
-                    heart: PalmLine(title: "Heart Line", subtitle: "s", body: "b", traits: nil),
-                    fate: PalmLine(title: "Fate Line", subtitle: "s", body: "b", traits: nil)
-                ),
-                timeline: Timeline(nearFuture: "n", thisYear: nil, longTerm: nil),
-                keyInsights: ["a", "b"]
-            )
-        )
-        state.showReading(reading)
-        #expect(state.path.count == 1)
+        state.hasSeenIntro = true
+        #expect(state.entryPhase(isSignedIn: false) == .onboarding)
+
+        state.hasAcceptedTerms = true
+        #expect(state.entryPhase(isSignedIn: false) == .auth)
+        #expect(state.entryPhase(isSignedIn: true) == .tabs)
+    }
+
+    /// Signing out must not strand a pushed screen or a presented paywall behind the
+    /// auth screen.
+    @Test func signingOutClearsNavigation() {
+        let state = AppState()
+        state.hasSeenIntro = true
+        state.hasAcceptedTerms = true
+        state.enterApp()
+        state.navigate(.privacyExplainer)
+        state.showPaywall = true
+
+        state.signedOut()
+
+        #expect(state.phase == .auth)
+        #expect(state.path.isEmpty)
+        #expect(state.showPaywall == false)
+    }
+
+    @Test func enteringTheAppLandsOnHomeWithNothingPushed() {
+        let state = AppState()
+        state.navigate(.privacyExplainer)
+        state.enterApp()
+        #expect(state.phase == .tabs)
+        #expect(state.tab == .home)
+        #expect(state.path.isEmpty)
     }
 }
 

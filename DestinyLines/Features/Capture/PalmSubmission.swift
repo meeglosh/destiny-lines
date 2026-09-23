@@ -16,15 +16,26 @@ final class PalmSubmission {
 
     private(set) var state: State = .idle
 
-    /// Runs the client pipeline. Returns the route to push next.
+    /// What the client pipeline produced. Owned here rather than expressed as a
+    /// navigation route, because a Gate 1 rejection is shown in place on Home rather
+    /// than pushed as its own screen.
+    enum Outcome: Equatable {
+        /// Gate 1 turned the photo away on-device; it never left the phone.
+        case rejection(RejectionReason)
+        /// Uploaded and ready for `analyze-palm`.
+        case analyzing(objectKey: String)
+    }
+
+    /// Runs the client pipeline. Returns what happened, or nil when it failed and `state`
+    /// carries the message to show.
     ///
     /// - Parameter croppedToAspect: when non-nil, the captured still is cropped to this
     ///   width:height ratio (centered, matching `resizeAspectFill`'s crop) before Gate 1
     ///   or upload sees it. Callers whose capture UI showed the live feed through an
     ///   aspect-filled hole must pass that hole's aspect so the judged/submitted pixels
-    ///   match what the user actually aligned — otherwise Gate 1 and the reading model
-    ///   see content the user never saw framed in the viewfinder.
-    func submit(_ image: UIImage, croppedToAspect aspect: CGFloat? = nil) async -> AppState.Route? {
+    ///   match what the user actually aligned. The system camera returns the full frame,
+    ///   so callers using it pass nothing.
+    func submit(_ image: UIImage, croppedToAspect aspect: CGFloat? = nil) async -> Outcome? {
         state = .checking
 
         let image = aspect.map { ImageProcessor.crop(image, toAspect: $0) } ?? image
@@ -46,7 +57,7 @@ final class PalmSubmission {
                     confidence: detection.bestConfidence
                 )
             }
-            return .rejection(.handNotFound)
+            return Outcome.rejection(.handNotFound)
         }
 
         guard let jpeg = ImageProcessor.prepareForUpload(image) else {
@@ -59,7 +70,7 @@ final class PalmSubmission {
             let slot = try await APIClient.shared.requestUploadSlot()
             try await APIClient.shared.upload(jpegData: jpeg, to: slot.uploadURL)
             state = .idle
-            return .analyzing(objectKey: slot.objectKey)
+            return Outcome.analyzing(objectKey: slot.objectKey)
         } catch PipelineError.rateLimited {
             state = .failed("Please wait a moment before starting another reading.")
             return nil

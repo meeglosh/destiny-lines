@@ -1,357 +1,207 @@
 import StoreKit
 import SwiftUI
 
-/// DL-paywall.png: close button + wordmark, "UNLOCK YOUR FULL DESTINY", crystal-ball
-/// emblem with "YOUR FUTURE AWAITS" plinth, feature trio card, MONTHLY / YEARLY plan
-/// cards (yearly ringed with bulbs and badged BEST VALUE / SAVE 33%), green START FREE
-/// TRIAL CTA, and the trial / cancel / restore footer.
+/// The paywall, styled from `app/paywall.tsx`: a crown header, selectable plan cards
+/// with a feature list, then the purchase action and restore link.
+///
+/// The original sold two RevenueCat tiers with monthly reading quotas. This sells the
+/// two StoreKit products CLAUDE.md §7.6 specifies — monthly and yearly, both unlimited —
+/// so the cards show the plan's term and saving rather than a reading count. Prices and
+/// terms come from StoreKit, never hardcoded, so what is shown is always what will be
+/// charged.
 struct PaywallView: View {
+    @Environment(AppState.self) private var appState
     @Environment(StoreManager.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    @State private var selectedProductID = StoreProducts.yearly
+    @State private var selected: Product?
     @State private var isPurchasing = false
     @State private var errorMessage: String?
 
-    private var selectedProduct: Product? {
-        store.products.first { $0.id == selectedProductID }
-    }
+    private let features = [
+        "Unlimited palm readings",
+        "Full in-depth analysis",
+        "Heart, Head, Life & Fate lines",
+        "Personalised timeline",
+        "Your complete reading history",
+    ]
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: 20) {
                 header
 
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("UNLOCK\nYOUR FULL\nDESTINY")
-                            .font(Typography.wordmark)
-                            .foregroundStyle(Theme.goldBevel)
-                            .lineSpacing(2)
-                        Sparkle()
-                        Text("Go deeper with unlimited, in-depth palm readings.")
-                            .font(Typography.bodyText)
-                            .foregroundStyle(Theme.goldLight)
+                GlassCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(features, id: \.self) { feature in
+                            HStack(spacing: 10) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(Theme.primary)
+                                Text(feature)
+                                    .font(Typography.body)
+                                    .foregroundStyle(Theme.text)
+                                Spacer()
+                            }
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    crystalEmblem
                 }
-                .padding(.horizontal, 24)
 
-                featureTrio
+                if store.isLoadingProducts {
+                    ProgressView().tint(Theme.primary).padding(.vertical, 20)
+                } else if store.products.isEmpty {
+                    Text("Plans are unavailable right now. Please try again later.")
+                        .font(Typography.secondary)
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 12)
+                } else {
+                    ForEach(store.products, id: \.id) { product in
+                        planCard(product)
+                    }
+                }
 
-                planCards
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(Typography.secondary)
+                        .foregroundStyle(Theme.error)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
-                cta
+                PrimaryButton(
+                    title: ctaTitle,
+                    isEnabled: selected != nil && !store.isSubscribed,
+                    isBusy: isPurchasing
+                ) {
+                    Task { await buy() }
+                }
 
-                footer
+                LinkButton(title: "Restore Purchases") {
+                    Task { await store.restore() }
+                }
+
+                Text("Cancel anytime in your Apple account settings. For entertainment purposes only.")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 30)
             }
-            .padding(.vertical, 12)
+            .padding(.horizontal, Theme.screenPadding)
+            .padding(.top, 8)
         }
-        .screenBackground()
+        .appBackground(gradient: true)
+        .overlay(alignment: .topTrailing) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Close")
+            .padding(.trailing, 8)
+        }
         .task {
             await store.loadProducts()
-            await store.refreshEntitlement()
-        }
-        .alert("A Cloud Passes", isPresented: Binding(get: { errorMessage != nil }, set: { _ in errorMessage = nil })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(errorMessage ?? "")
+            selected = store.products.first
         }
         .onChange(of: store.isSubscribed) { _, subscribed in
             if subscribed { dismiss() }
         }
     }
 
-    // MARK: - Sections
-
     private var header: some View {
-        HStack {
-            Button {
-                dismiss()
-            } label: {
-                ZStack {
-                    Circle().strokeBorder(Theme.gold.opacity(0.8), lineWidth: 1.4)
-                    Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.gold)
-                }
-                .frame(width: 36, height: 36)
-            }
-            .accessibilityLabel("Close")
-
-            Spacer()
-
-            VStack(spacing: 0) {
-                Text("DESTINY")
-                    .font(.custom("Rye-Regular", size: 22, relativeTo: .title2))
-                Text("· LINES ·")
-                    .font(.custom("Rye-Regular", size: 16, relativeTo: .title3))
-            }
-            .foregroundStyle(Theme.goldBevel)
-
-            Spacer()
-
-            Color.clear.frame(width: 36, height: 36)
-        }
-        .padding(.horizontal, 20)
-    }
-
-    private var crystalEmblem: some View {
-        VStack(spacing: -6) {
-            ZStack {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [Theme.glow.opacity(0.9), Theme.crimson.opacity(0.7)],
-                            center: .init(x: 0.5, y: 0.4),
-                            startRadius: 6,
-                            endRadius: 70
-                        )
-                    )
-                Circle()
-                    .strokeBorder(Theme.goldBevel, lineWidth: 2)
-                Image(systemName: "hand.raised.fingers.spread.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Theme.goldLight)
-                    .shadow(color: Theme.glow, radius: 12)
-            }
-            .frame(width: 130, height: 130)
-
-            OrnateCard(contentPadding: 8) {
-                Text("YOUR FUTURE\nAWAITS")
-                    .font(Typography.displaySmall)
-                    .foregroundStyle(Theme.goldLight)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-            }
-            .frame(width: 130)
-        }
-        .accessibilityHidden(true)
-    }
-
-    private var featureTrio: some View {
-        OrnateCard(contentPadding: 14) {
-            HStack(alignment: .top, spacing: 8) {
-                feature(icon: "infinity", label: "Unlimited\nreadings")
-                divider
-                feature(icon: "star.circle.fill", label: "In-depth\ninsights")
-                divider
-                feature(icon: "moon.stars.fill", label: "Save & share\nreadings")
-            }
-        }
-        .padding(.horizontal, 24)
-    }
-
-    private var divider: some View {
-        Rectangle()
-            .fill(Theme.goldDark.opacity(0.6))
-            .frame(width: 1, height: 74)
-    }
-
-    private func feature(icon: String, label: String) -> some View {
-        VStack(spacing: 8) {
-            IconMedallion(systemName: icon, diameter: 46)
-            Text(label)
-                .font(Typography.caption)
-                .foregroundStyle(Theme.goldLight)
+        VStack(spacing: 10) {
+            Image(systemName: "crown.fill")
+                .font(.system(size: 52))
+                .foregroundStyle(Theme.primary)
+                .accessibilityHidden(true)
+            Text("Unlock Every Reading")
+                .font(Typography.title)
+                .foregroundStyle(Theme.text)
+                .multilineTextAlignment(.center)
+            Text("Go deeper into the lines of your palm")
+                .font(Typography.secondary)
+                .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
+        .padding(.top, 30)
     }
 
-    private var planCards: some View {
-        HStack(spacing: 14) {
-            if store.isLoadingProducts {
-                ProgressView()
-                    .controlSize(.large)
-                    .tint(Theme.gold)
-                    .frame(maxWidth: .infinity, minHeight: 170)
-            } else if store.products.isEmpty {
-                OrnateCard {
-                    Text("Subscriptions are unavailable right now.")
-                        .font(Typography.caption)
-                        .foregroundStyle(Theme.goldLight)
-                }
-            } else {
-                if let monthly = store.monthly {
-                    planCard(monthly, name: "MONTHLY", per: "/month", highlight: false)
-                }
-                if let yearly = store.yearly {
-                    planCard(yearly, name: "YEARLY", per: "/year", highlight: true)
-                }
-            }
-        }
-        .padding(.horizontal, 24)
-    }
-
-    private func planCard(_ product: Product, name: String, per: String, highlight: Bool) -> some View {
-        let isSelected = product.id == selectedProductID
+    private func planCard(_ product: Product) -> some View {
+        let isSelected = selected?.id == product.id
+        let isYearly = product.id == StoreProducts.yearly
 
         return Button {
-            selectedProductID = product.id
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            selected = product
         } label: {
-            VStack(spacing: 6) {
-                if highlight {
-                    Text("BEST VALUE")
-                        .font(Typography.fine)
-                        .kerning(1)
-                        .foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(Theme.parchment))
-                }
+            GlassCard {
+                HStack(spacing: 14) {
+                    Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                        .font(.system(size: 22))
+                        .foregroundStyle(isSelected ? Theme.primary : Theme.textSecondary)
 
-                Text(name)
-                    .font(Typography.heading)
-                    .foregroundStyle(Theme.goldLight)
-
-                Sparkle(size: 9)
-
-                Text(product.displayPrice)
-                    .font(.custom("Rye-Regular", size: 30, relativeTo: .title))
-                    .foregroundStyle(Theme.goldBevel)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-
-                Text(per)
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.goldLight.opacity(0.8))
-
-                if highlight {
-                    Text("SAVE 33%")
-                        .font(Typography.fine)
-                        .kerning(1)
-                        .foregroundStyle(Theme.goldLight)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 3)
-                        .background(
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(Color(red: 0x1E / 255, green: 0x46 / 255, blue: 0x2B / 255))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .strokeBorder(Theme.goldDark, lineWidth: 1)
-                                )
-                        )
-                }
-            }
-            .padding(.vertical, 16)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 186)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(highlight ? AnyShapeStyle(Theme.crimsonFill) : AnyShapeStyle(Theme.panel))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(
-                                isSelected ? AnyShapeStyle(Theme.goldBevel) : AnyShapeStyle(Theme.goldDark.opacity(0.8)),
-                                lineWidth: isSelected ? 2.5 : 1.5
-                            )
-                    )
-            )
-            .overlay {
-                if highlight {
-                    bulbRing
-                }
-            }
-        }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-        .accessibilityLabel("\(name), \(product.displayPrice) \(per)\(highlight ? ", best value, save 33 percent" : "")")
-    }
-
-    private var bulbRing: some View {
-        GeometryReader { proxy in
-            let rect = CGRect(origin: .zero, size: proxy.size)
-            let points = MarqueeFrame<EmptyView>.bulbPositions(in: rect, cornerRadius: 12, spacing: 26)
-            ForEach(Array(points.enumerated()), id: \.offset) { _, point in
-                MarqueeBulb(size: 4)
-                    .position(point)
-            }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private var cta: some View {
-        Button {
-            Task { await buy() }
-        } label: {
-            HStack(spacing: 12) {
-                Sparkle()
-                Group {
-                    if isPurchasing {
-                        ProgressView().tint(Theme.goldLight)
-                    } else {
-                        Text(ctaTitle)
-                            .font(Typography.cta)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text(product.displayName)
+                                .font(Typography.subtitle)
+                                .foregroundStyle(Theme.text)
+                            if isYearly {
+                                Text("SAVE 33%")
+                                    .font(Typography.caption)
+                                    .foregroundStyle(Theme.background)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Capsule().fill(Theme.highlight))
+                            }
+                        }
+                        Text(product.displayPrice + (isYearly ? " / year" : " / month"))
+                            .font(Typography.body)
+                            .foregroundStyle(Theme.primary)
+                        if hasTrial(product) {
+                            Text("3-day free trial")
+                                .font(Typography.caption)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
                     }
+                    Spacer()
                 }
-                Sparkle()
             }
-            .foregroundStyle(Theme.goldBevel)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0x2A / 255, green: 0x54 / 255, blue: 0x33 / 255),
-                                Color(red: 0x17 / 255, green: 0x33 / 255, blue: 0x1E / 255),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(Theme.goldBevel, lineWidth: 2.5)
-                    )
-                    .shadow(color: Theme.glow.opacity(0.3), radius: 12)
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.cardRadius)
+                    .strokeBorder(isSelected ? Theme.primary : .clear, lineWidth: 2)
             )
         }
         .buttonStyle(PressableButtonStyle())
-        .disabled(selectedProduct == nil || isPurchasing || store.isSubscribed)
-        .opacity(selectedProduct == nil ? 0.5 : 1)
-        // The title is caps for the carnival lettering; without a label VoiceOver reads
-        // the shouted string, and while purchasing the button has no text at all.
-        .accessibilityLabel(isPurchasing ? "Purchasing" : ctaTitle.capitalized)
-        .padding(.horizontal, 24)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
+    private func hasTrial(_ product: Product) -> Bool {
+        product.subscription?.introductoryOffer?.paymentMode == .freeTrial
+    }
+
+    /// Reflects what the button will actually do, rather than a fixed word.
     private var ctaTitle: String {
-        guard let selectedProduct else { return "CONTINUE" }
-        let hasTrial = selectedProduct.subscription?.introductoryOffer?.paymentMode == .freeTrial
-        return hasTrial ? "START FREE TRIAL" : "SUBSCRIBE"
+        guard let selected else { return "Choose a Plan" }
+        return hasTrial(selected) ? "Start Free Trial" : "Subscribe"
     }
-
-    private var footer: some View {
-        HStack(spacing: 14) {
-            Label("3-day free trial", systemImage: "star.fill")
-            Text("·")
-            Text("Cancel anytime")
-            Text("·")
-            Button {
-                Task { await store.restore() }
-            } label: {
-                Label("Restore Purchases", systemImage: "arrow.clockwise")
-            }
-        }
-        .font(Typography.fine)
-        .foregroundStyle(Theme.goldLight.opacity(0.8))
-        .padding(.bottom, 18)
-    }
-
-    // MARK: - Purchase
 
     private func buy() async {
-        guard let selectedProduct else { return }
+        guard let selected else { return }
         isPurchasing = true
+        errorMessage = nil
         defer { isPurchasing = false }
 
         do {
-            let outcome = try await store.purchase(selectedProduct)
+            let outcome = try await store.purchase(selected)
             switch outcome {
             case .subscribed:
                 dismiss()
@@ -361,7 +211,7 @@ struct PaywallView: View {
                 break
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = "The purchase could not be completed. Please try again."
         }
     }
 }

@@ -1,207 +1,108 @@
 import SwiftUI
 
-/// DL-reading-history.png: "MY READINGS" marquee header, reading rows with hand
-/// medallions, pinned NEW READING button, and the five-item tab bar (INSIGHTS is a
-/// placeholder per the owner's decision).
+/// Reading history, ported from `app/(tabs)/history.tsx`: a title, then one glass card
+/// per reading showing its date and a summary excerpt, with an empty state before the
+/// first reading exists.
 struct HistoryView: View {
     @Environment(AppState.self) private var appState
     @Environment(ReadingStore.self) private var readingStore
-    @Environment(\.dismiss) private var dismiss
-
-    enum Tab: Hashable { case home, read, history, insights, settings }
-    @State private var tab: Tab = .history
 
     var body: some View {
-        VStack(spacing: 0) {
-            switch tab {
-            case .history: historyContent
-            case .insights: insightsPlaceholder
-            default: historyContent // home/read/settings navigate away in onChange
-            }
-
-            tabBar
-        }
-        .screenBackground()
-        .navigationBarBackButtonHidden()
-        .task { await refreshFromServer() }
-        .onChange(of: tab) { _, newTab in
-            switch newTab {
-            case .home:
-                appState.popToRoot()
-            case .read:
-                appState.popToRoot()
-                appState.navigate(.capture)
-            case .settings:
-                appState.popToRoot()
-                appState.navigate(.settings)
-            case .history, .insights:
-                break
-            }
-        }
-    }
-
-    // MARK: - History list
-
-    private var historyContent: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                MarqueeFrame(cornerRadius: 22, bulbSpacing: 30, bulbSize: 5, animated: true) {
-                    VStack(spacing: 4) {
-                        Text("MY READINGS")
-                            .font(Typography.title)
-                            .foregroundStyle(Theme.goldBevel)
-                        OrnamentDivider()
-                            .padding(.horizontal, 40)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+            VStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    Text("Your Readings")
+                        .font(Typography.title)
+                        .foregroundStyle(Theme.text)
+                    Text("Every palm you've had read")
+                        .font(Typography.secondary)
+                        .foregroundStyle(Theme.textSecondary)
                 }
-                .padding(.horizontal, 24)
-                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 4)
 
                 if readingStore.readings.isEmpty {
                     emptyState
                 } else {
                     ForEach(readingStore.readings) { reading in
-                        readingRow(reading)
+                        Button {
+                            appState.navigate(.readingResult(reading))
+                        } label: {
+                            row(reading)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .padding(.horizontal, 24)
                 }
 
-                PrimaryCTAButton(title: "NEW READING") {
-                    appState.popToRoot()
-                    appState.navigate(.capture)
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 6)
+                Spacer(minLength: 100) // clears the floating tab bar
             }
-            .padding(.vertical, 10)
+            .padding(.horizontal, Theme.screenPadding)
+            .padding(.top, 20)
         }
+        .appBackground()
+        .task { await refresh() }
+        .refreshable { await refresh() }
     }
 
-    private func readingRow(_ reading: Reading) -> some View {
-        Button {
-            appState.navigate(.reading(reading))
-        } label: {
-            OrnateCard(contentPadding: 12) {
-                HStack(spacing: 14) {
-                    IconMedallion(systemName: "hand.raised.fill", diameter: 54)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(reading.createdAt.formatted(date: .abbreviated, time: .omitted).uppercased())
-                            .font(Typography.heading)
-                            .foregroundStyle(Theme.gold)
-                        Text(reading.tier == .premium ? "In-Depth Reading" : "Overview")
-                            .font(Typography.caption)
-                            .foregroundStyle(Theme.goldLight.opacity(0.85))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.gold)
-                        .accessibilityHidden(true)
+    private func row(_ reading: Reading) -> some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(reading.createdAt.formatted(date: .abbreviated, time: .shortened))
+                        .font(Typography.label)
+                        .foregroundStyle(Theme.primary)
+                    Spacer()
+                    Text(reading.tier == .premium ? "In-Depth" : "Overview")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.background)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.highlight))
                 }
+
+                Text(reading.content.summary)
+                    .font(Typography.body)
+                    .lineSpacing(Typography.bodyLineSpacing)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .buttonStyle(PressableButtonStyle())
         .accessibilityElement(children: .combine)
     }
 
     private var emptyState: some View {
-        OrnateCard {
-            VStack(spacing: 10) {
-                IconMedallion(systemName: "hand.raised.fill", diameter: 64)
-                Text("No readings yet.")
-                    .font(Typography.bodyEmphasis)
-                    .foregroundStyle(Theme.goldLight)
-                Text("Your destiny awaits its first telling.")
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.goldLight.opacity(0.75))
-            }
-        }
-        .padding(.horizontal, 24)
-    }
-
-    private var insightsPlaceholder: some View {
-        ScrollView {
+        GlassCard {
             VStack(spacing: 14) {
-                BannerHeader(title: "INSIGHTS")
-                    .padding(.horizontal, 70)
-                OrnateCard {
-                    VStack(spacing: 10) {
-                        IconMedallion(systemName: "star.circle", diameter: 64)
-                        Text("The stars are still aligning.")
-                            .font(Typography.bodyEmphasis)
-                            .foregroundStyle(Theme.goldLight)
-                        Text("Insights are coming in a future reading of the app itself.")
-                            .font(Typography.caption)
-                            .foregroundStyle(Theme.goldLight.opacity(0.75))
-                            .multilineTextAlignment(.center)
-                    }
+                Image(systemName: "clock.badge.questionmark")
+                    .font(.system(size: 52))
+                    .foregroundStyle(Theme.primary)
+                    .accessibilityHidden(true)
+                Text("No readings yet")
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.text)
+                Text("Your destiny awaits its first telling. Take a photo of your palm to begin.")
+                    .font(Typography.secondary)
+                    .lineSpacing(Typography.secondaryLineSpacing)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                PrimaryButton(title: "Start a Reading") {
+                    appState.tab = .home
                 }
-                .padding(.horizontal, 24)
+                .padding(.top, 4)
             }
-            .padding(.vertical, 10)
-        }
-    }
-
-    // MARK: - Tab bar
-
-    private var tabBar: some View {
-        HStack {
-            tabItem(.home, icon: "star.circle", label: "HOME")
-            tabItem(.read, icon: "hand.raised.fill", label: "READ")
-            tabItem(.history, icon: "book.fill", label: "HISTORY")
-            // INSIGHTS is hidden, not removed: §9.7 says to hide it rather than ship a
-            // dead end while it has no defined content, and its only screen is a
-            // "coming later" placeholder. `insightsPlaceholder` and the enum case stay
-            // so restoring it is a one-line change once there is something to show.
-            tabItem(.settings, icon: "gearshape.fill", label: "SETTINGS")
-        }
-        .padding(.top, 8)
-        .padding(.bottom, 4)
-        .background(
-            Rectangle()
-                .fill(Color.black.opacity(0.55))
-                .overlay(Rectangle().frame(height: 1).foregroundStyle(Theme.goldDark), alignment: .top)
-                .ignoresSafeArea(edges: .bottom)
-        )
-    }
-
-    private func tabItem(_ value: Tab, icon: String, label: String) -> some View {
-        let isSelected = tab == value
-        return Button {
-            tab = value
-        } label: {
-            VStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 19))
-                Text(label)
-                    .font(Typography.fine)
-                    .kerning(0.5)
-            }
-            .foregroundStyle(isSelected ? Theme.gold : Theme.goldDark)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
-            .overlay(
-                Group {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(Theme.gold.opacity(0.7), lineWidth: 1)
-                    }
-                }
-            )
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label.capitalized)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
-    // MARK: - Data
-
-    private func refreshFromServer() async {
+    private func refresh() async {
         // A DEBUG_ROUTE launch seeds a sample reading locally to exercise this screen.
         // The server is the source of truth otherwise, so a successful fetch would
-        // replace that seed with the real (empty) list and leave nothing to look at.
+        // replace that seed with the real (empty) list and leave nothing to look at —
+        // and a stale Keychain identity from earlier testing is enough to make the fetch
+        // succeed, since the simulator keeps the Keychain across installs.
         #if DEBUG
         if ProcessInfo.processInfo.environment["DEBUG_ROUTE"] != nil { return }
         #endif

@@ -1,5 +1,42 @@
 # HANDOFF — Destiny Lines session state
 
+## September 23 — the Lovable design, rebuilt in SwiftUI
+
+The carnival is gone entirely. The app now follows the design and flow of
+`meeglosh/destiny-lines-app-depricated` — the Expo Router app that preceded this repo,
+and the direction the owner had meant all along. Earlier today's "back to the beginning"
+work restored an older *carnival* variant, which was not it; this supersedes it.
+
+Branch `ui/lovable-restore`. See `REDESIGN.md` for the palette, the flow, and the full
+list of deliberate departures from the original.
+
+**Shape of it.** Indigo `#120D2B` / lime `#B2FF59` / purple `#7928CA`, Space Grotesk
+(OFL) for titles, ported verbatim from that app's `styles/commonStyles.ts`. Flow is
+intro carousel → onboarding (welcome, disclaimer, mandatory terms) → auth (email) →
+tabs (Home / History / Profile) behind a floating pill tab bar, with the paywall modal
+and the reading pushed.
+
+**Rebuilt, not adopted.** The original is React Native. Adopting it would have retired
+the native app and Gate 1 with it — on-device hand detection runs on Apple's Vision
+framework, which Expo has no equivalent for, and §6.2 calls it the most valuable gate.
+
+**Backend additions** (deployed and smoke-tested): `/auth/signup`, `/auth/signin`, and
+`GET /me` for the readings meter. `profiles` gains nullable `email` and `password_hash`.
+
+**Capture now uses the system camera** (`UIImagePickerController`), as the original did,
+rather than a custom `AVCaptureSession`. That *removes* the WYSIWYG crop problem instead
+of solving it again — the picker returns the full frame, so there is no preview crop for
+Gate 1 to disagree with — and retires the code path that shipped a black preview in
+build 2. `ImageProcessor.crop(_:toAspect:)` stays for any future custom viewfinder.
+
+**A test trap worth knowing.** The iOS Keychain survives app *uninstalls* on a simulator,
+so a session from earlier testing is still there on a fresh install. That made History's
+server refresh succeed and replace the debug-seeded reading with the real (empty) list,
+which looked exactly like the seeding being broken. `refresh()` is suppressed under
+`DEBUG_ROUTE` for that reason. `UserDefaults` persists the same way, so debug launches
+also reset the first-run flags — otherwise the `intro` route inherits a previous run's
+"terms already accepted" and skips straight past onboarding.
+
 ## September 23 — TestFlight 1.0 (7), the drawn UI
 
 Version **1.0 (7)** carries the restored drawn UI and route-based flow. Archive verified

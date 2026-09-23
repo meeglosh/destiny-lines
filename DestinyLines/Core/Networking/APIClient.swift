@@ -29,7 +29,15 @@ actor APIClient {
 
     // MARK: - Auth
 
-    /// Ensure a valid session exists, minting an anonymous identity on first launch (§3).
+    /// True when a stored identity exists. The root uses this to decide whether a launch
+    /// lands on auth or on the tabs.
+    nonisolated var hasStoredIdentity: Bool { IdentityStore.load() != nil }
+
+    /// Refresh the access token from the stored session secret.
+    ///
+    /// Unlike the anonymous-only build, this never creates an account on its own: the
+    /// flow puts a real sign-in in front of the app, so a missing or rejected identity is
+    /// an error the caller surfaces rather than something to paper over.
     func ensureSession() async throws {
         if accessToken != nil, let expiry = tokenExpiry,
            expiry > Date().addingTimeInterval(Self.expiryMargin) {
@@ -38,26 +46,20 @@ actor APIClient {
 
         if let signIn { return try await signIn.value }
 
-        let task = Task { try await performSignIn() }
+        let task = Task { try await performRefresh() }
         signIn = task
         defer { signIn = nil }
         try await task.value
     }
 
-    private func performSignIn() async throws {
-        guard let identity = IdentityStore.load() else {
-            try await createIdentity()
-            return
-        }
-
+    private func performRefresh() async throws {
+        guard let identity = IdentityStore.load() else { throw APIError.unauthenticated }
         do {
             try await refreshToken(for: identity)
         } catch APIError.unauthenticated {
-            // The profile is gone — the account was deleted, or this install predates
-            // the current backend. Start a fresh anonymous identity rather than
-            // stranding the user with a credential nothing recognises.
+            // The profile is gone, or the secret was rotated by a sign-in elsewhere.
             IdentityStore.clear()
-            try await createIdentity()
+            throw APIError.unauthenticated
         }
     }
 
@@ -77,15 +79,44 @@ actor APIClient {
         let expiresIn: TimeInterval
     }
 
-    private func createIdentity() async throws {
+    private struct CredentialPayload: Encodable {
+        let email: String
+        let password: String
+    }
+
+    /// Create an email account and sign in to it.
+    func signUp(email: String, password: String) async throws {
+        try await establishSession(
+            path: "/auth/signup",
+            payload: CredentialPayload(email: email, password: password)
+        )
+    }
+
+    /// Sign in to an existing email account.
+    func signIn(email: String, password: String) async throws {
+        try await establishSession(
+            path: "/auth/signin",
+            payload: CredentialPayload(email: email, password: password)
+        )
+    }
+
+    private func establishSession(path: String, payload: CredentialPayload) async throws {
         let response: IdentityResponse = try await send(
-            "/auth/anonymous", method: "POST", body: Empty(), authorized: false
+            path, method: "POST", body: payload, authorized: false
         )
         IdentityStore.save(
             AnonymousIdentity(userID: response.userId, deviceSecret: response.deviceSecret)
         )
         accessToken = response.accessToken
         tokenExpiry = Date().addingTimeInterval(response.expiresIn)
+    }
+
+    /// Drop the local session. The server keeps the account; the next sign-in rotates the
+    /// secret, so this device's stored copy stops working either way.
+    func signOut() {
+        IdentityStore.clear()
+        accessToken = nil
+        tokenExpiry = nil
     }
 
     private func refreshToken(for identity: AnonymousIdentity) async throws {
@@ -101,6 +132,22 @@ actor APIClient {
         )
         accessToken = response.accessToken
         tokenExpiry = Date().addingTimeInterval(response.expiresIn)
+    }
+
+    // MARK: - Account
+
+    /// Backs the home screen's readings meter.
+    struct Account: Decodable, Equatable {
+        let email: String?
+        let subscribed: Bool
+        let subscriptionStatus: String
+        let freeReadingsUsed: Int
+        let freeReadingsLimit: Int
+        let freeReadingsRemaining: Int
+    }
+
+    func account() async throws -> Account {
+        try await send("/me", method: "GET", body: Empty())
     }
 
     // MARK: - Reading pipeline
@@ -238,11 +285,18 @@ actor APIClient {
         struct ErrorBody: Decodable {
             let code: String?
             let reason: String?
+            let message: String?
         }
         let body = try? JSONDecoder().decode(ErrorBody.self, from: data)
         switch status {
+        case 400:
+            return APIError.badRequest(body?.message ?? "Please check what you entered.")
         case 401:
-            return APIError.unauthenticated
+            return body?.code == "invalid_credentials"
+                ? APIError.invalidCredentials
+                : APIError.unauthenticated
+        case 409:
+            return APIError.emailTaken
         case 402:
             return PipelineError.paywallRequired
         case 422:
@@ -279,6 +333,25 @@ actor APIClient {
 
 enum APIError: Error, Equatable {
     case unauthenticated
+    case invalidCredentials
+    case emailTaken
+    case badRequest(String)
+    case server
+
+    /// What the auth screen shows. The server already phrases these for a reader, so
+    /// prefer its message when it sent one.
+    var userMessage: String {
+        switch self {
+        case .invalidCredentials, .unauthenticated:
+            return "That email and password do not match."
+        case .emailTaken:
+            return "That email already has an account."
+        case .badRequest(let message):
+            return message
+        case .server:
+            return "Something went wrong. Please try again."
+        }
+    }
 }
 
 enum PipelineError: Error, Equatable {

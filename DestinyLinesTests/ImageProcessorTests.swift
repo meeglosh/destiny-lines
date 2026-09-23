@@ -5,35 +5,11 @@ import SwiftUI
 
 @MainActor
 struct ImageProcessorTests {
-    /// The Align screen shows the live camera *through* the hand guide, so the guide must
-    /// be mostly transparent. Build 2 shipped a black preview because the painted overlay
-    /// was opaque, and nothing caught it: it builds fine and the simulator has no camera
-    /// to reveal it on a screenshot.
-    ///
-    /// The overlay is drawn rather than painted now, so the original alpha-flattening
-    /// cause is gone — but the property it protected is unchanged, and it is the one that
-    /// actually matters to a user pointing a phone at their hand.
-    @Test func handGuideLeavesTheViewfinderTransparent() throws {
-        let renderer = ImageRenderer(content: HandGuideOverlay().frame(width: 400, height: 430))
-        renderer.scale = 1
-        let image = try #require(renderer.uiImage?.cgImage)
-        let width = image.width
-        let height = image.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let context = try #require(CGContext(data: &pixels, width: width, height: height,
-            bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-
-        var transparent = 0
-        for y in 0..<height {
-            for x in 0..<width {
-                if pixels[(y * width + x) * 4 + 3] < 64 { transparent += 1 }
-            }
-        }
-        #expect(Double(transparent) / Double(width * height) > 0.75,
-                "The hand guide covers too much of the viewfinder for the camera to show through")
-    }
+    // The camera-through-guide transparency test lived here. It is gone with the custom
+    // viewfinder: capture now uses UIImagePickerController, which draws no overlay of
+    // ours over the feed, so the class of bug it guarded (an opaque overlay hiding the
+    // camera, shipped in build 2) cannot occur. Restore it alongside any future custom
+    // viewfinder.
 
     @Test func portraitViewfinderCropKeepsTheCenter() throws {
         let format = UIGraphicsImageRendererFormat()

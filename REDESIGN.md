@@ -1,5 +1,51 @@
 # Destiny Lines — UI direction
 
+## September 23 — the Lovable design, rebuilt natively
+
+The carnival is retired, painted and drawn alike. The app now follows the design and
+flow of `meeglosh/destiny-lines-app-depricated`, the Expo Router app that preceded this
+repo — the direction the owner had actually wanted to return to.
+
+**What it looks like.** Deep indigo `#120D2B`, cards `#1E1A36`, lime `#B2FF59` primary,
+purple `#7928CA` secondary, cyan `#64FFDA` highlight, on a diagonal
+background → secondary → background wash. Space Grotesk (OFL) for titles, the system
+face for everything else — ported verbatim from that app's `styles/commonStyles.ts`.
+
+**What it does.** `intro` (4-slide carousel) → `onboarding` (welcome, disclaimer, terms
+with a required agreement) → `auth` (email sign in/up) → tabs (Home / History / Profile)
+behind a floating pill tab bar, with the paywall presented modally and the reading pushed
+over the tabs.
+
+**Rebuilt rather than adopted.** The original is React Native; this is SwiftUI. Adopting
+it wholesale would have retired the native app and, more importantly, Gate 1 — on-device
+hand detection runs on Apple's Vision framework, and CLAUDE.md §6.2 calls it the most
+valuable gate. Rebuilding keeps the Worker/Neon backend, StoreKit 2, the TestFlight
+lineage and Gate 1, at the cost of visual fidelity being very high rather than identical.
+
+**Where it deliberately differs from the original**, in each case because the original
+made a claim or a promise this app cannot honour:
+
+- **The readings meter.** The original sold monthly reading quotas, so it always had a
+  count. This sells unlimited subscriptions (§7.6), so the meter counts down the free
+  allowance and becomes an unlimited state once subscribed.
+- **The paywall.** Two StoreKit products (monthly/yearly) rather than two RevenueCat
+  tiers, with prices read from StoreKit rather than hardcoded.
+- **The terms copy.** The original promised palm images are "analyzed in memory, never
+  stored". That is one of §6.1's banned phrasings and is false here — the photo transits
+  OpenAI. The replacement says what actually happens and names the processor.
+- **Gate 1 runs.** The original called `analyze-palm` directly with no on-device check.
+  Gate 1 now runs invisibly behind the same two capture buttons, so a non-hand never
+  leaves the phone (§6.2) without changing how the screen looks.
+
+**Capture uses the system camera**, as the original did (`ImagePicker.launchCameraAsync`),
+rather than a custom `AVCaptureSession` viewfinder. That removes the WYSIWYG crop problem
+rather than solving it again: the picker returns the full captured frame, so there is no
+preview crop for Gate 1 to disagree with.
+
+---
+
+# Destiny Lines — UI direction (historical)
+
 ## September 23 — back to the drawn design system
 
 The painted-bitmap direction is retired. The app is composed from the SwiftUI component

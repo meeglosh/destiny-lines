@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Hosts the splash, then the navigation stack for the whole app.
+/// The app shell. `app/index.tsx` chose an entry point from stored progress and session;
+/// this does the same, then hosts either a full-screen flow step or the tab shell.
 struct RootView: View {
     @Environment(AppState.self) private var appState
     @Environment(ReadingStore.self) private var readingStore
@@ -11,29 +12,46 @@ struct RootView: View {
         Group {
             switch appState.phase {
             case .launching:
-                SplashView {
-                    appState.phase = .ready
-                }
-            case .ready, .offline:
-                NavigationStack(path: $appState.path) {
-                    HomeView()
-                        .navigationDestination(for: AppState.Route.self) { route in
-                            destination(for: route)
-                        }
-                }
-                .tint(Theme.gold)
+                Color.clear.appBackground()
+            case .intro:
+                IntroView()
+            case .onboarding:
+                OnboardingView()
+            case .auth:
+                AuthView()
+            case .tabs:
+                TabShell()
             }
         }
-        .sheet(isPresented: $appState.showPaywall) {
+        .animation(.easeInOut(duration: 0.25), value: appState.phase)
+        .fullScreenCover(isPresented: $appState.showPaywall) {
             PaywallView()
         }
-        .task { applyDebugRoute() }
+        .task { await decideEntry() }
     }
 
-    private func applyDebugRoute() {
+    /// Resolve the stored session before choosing a destination, so a signed-in launch
+    /// goes straight to the tabs rather than flashing the auth screen first.
+    private func decideEntry() async {
+        if applyDebugRoute() { return }
+
+        var signedIn = false
+        if APIClient.shared.hasStoredIdentity {
+            signedIn = ((try? await APIClient.shared.ensureSession()) != nil)
+        }
+        appState.phase = appState.entryPhase(isSignedIn: signedIn)
+    }
+
+    /// Returns true when a debug route took over, so the normal entry logic is skipped.
+    private func applyDebugRoute() -> Bool {
         #if DEBUG
-        guard let route = ProcessInfo.processInfo.environment["DEBUG_ROUTE"] else { return }
-        appState.phase = .ready
+        guard let route = ProcessInfo.processInfo.environment["DEBUG_ROUTE"] else { return false }
+
+        // First-run progress lives in UserDefaults, which survives app launches on a
+        // simulator — so without this a debug launch inherits whatever an earlier test
+        // left behind, and "intro" would jump straight past onboarding.
+        appState.hasSeenIntro = false
+        appState.hasAcceptedTerms = false
 
         let sample = Reading(
             id: UUID(),
@@ -72,54 +90,76 @@ struct RootView: View {
         )
 
         switch route {
-        case "home": break   // Home is the stack root
-        case "read": appState.navigate(.capture)
-        case "settings": appState.navigate(.settings)
-        case "capture": appState.navigate(.capture)
-        case "align": appState.navigate(.align(source: .camera))
-        case "analyzing": appState.navigate(.analyzing(objectKey: "debug"))
-        // "rejection" alone keeps the old behaviour; "rejection-too_dark",
-        // "rejection-handNotFound" etc. open a specific variant, so every rejection's copy
-        // can be screenshotted without reproducing the gate that triggers it.
-        case let r where r == "rejection" || r.hasPrefix("rejection-"):
-            let raw = String(r.dropFirst("rejection".count).dropFirst(r == "rejection" ? 0 : 1))
-            appState.navigate(.rejection(RejectionReason(rawValue: raw) ?? .tooDark))
-        case "reading", "reading-indepth", "reading-lines", "reading-detail", "share":
-            if readingStore.readings.isEmpty { readingStore.add(sample) }
-            if route.hasPrefix("reading") { appState.navigate(.reading(sample)) }
-            if route == "share" { appState.navigate(.share(sample)) }
+        case "intro":
+            appState.phase = .intro
+        case "onboarding":
+            appState.phase = .onboarding
+        case "auth":
+            appState.phase = .auth
+        case "home":
+            appState.phase = .tabs
+            appState.tab = .home
         case "history":
-            if readingStore.readings.isEmpty { readingStore.add(sample) }
-            appState.navigate(.history)
-        case "history-empty": appState.navigate(.history)
-        case "paywall": appState.showPaywall = true
-        default: break
+            readingStore.add(sample)
+            appState.phase = .tabs
+            appState.tab = .history
+        case "history-empty":
+            appState.phase = .tabs
+            appState.tab = .history
+        case "profile":
+            appState.phase = .tabs
+            appState.tab = .profile
+        case "reading":
+            appState.phase = .tabs
+            appState.navigate(.readingResult(sample))
+        case "privacy":
+            appState.phase = .tabs
+            appState.navigate(.privacyExplainer)
+        case "paywall":
+            appState.phase = .tabs
+            appState.showPaywall = true
+        default:
+            return false
         }
+        return true
+        #else
+        return false
         #endif
     }
+}
 
+/// The tab shell: the selected screen with the floating bar over it, and flow screens
+/// pushed on top.
+private struct TabShell: View {
+    @Environment(AppState.self) private var appState
 
-    @ViewBuilder
-    private func destination(for route: AppState.Route) -> some View {
-        switch route {
-        case .capture:
-            CaptureView()
-        case .align(let source):
-            AlignHandView(source: source)
-        case .analyzing(let objectKey):
-            AnalyzingView(objectKey: objectKey)
-        case .rejection(let reason):
-            RejectionView(reason: reason)
-        case .reading(let reading):
-            ReadingView(reading: reading)
-        case .history:
-            HistoryView()
-        case .share(let reading):
-            ShareReadingView(reading: reading)
-        case .settings:
-            SettingsView()
-        case .privacyExplainer:
-            PrivacyExplainerView()
+    var body: some View {
+        @Bindable var appState = appState
+
+        NavigationStack(path: $appState.path) {
+            ZStack(alignment: .bottom) {
+                Group {
+                    switch appState.tab {
+                    case .home:    HomeView()
+                    case .history: HistoryView()
+                    case .profile: ProfileView()
+                    }
+                }
+
+                FloatingTabBar(selection: $appState.tab)
+                    .padding(.bottom, 8)
+            }
+            .appBackground()
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: AppState.Route.self) { route in
+                switch route {
+                case .readingResult(let reading):
+                    ReadingResultView(reading: reading)
+                case .privacyExplainer:
+                    PrivacyExplainerView()
+                }
+            }
         }
+        .tint(Theme.primary)
     }
 }
