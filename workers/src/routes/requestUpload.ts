@@ -27,11 +27,18 @@ export async function requestUpload(req: Request, env: Env): Promise<Response> {
 
   // Rate limit: 5 slots per rolling hour, counted via the 'device' gate markers
   // written at slot issuance.
+  //
+  // `outcome = 'passed'` is load-bearing. Since 2026-09-23 the client also writes
+  // device/*rejected* rows for Gate 1 misses (see routes/gate1Rejected.ts). Counting
+  // those here would let five failed framing attempts exhaust the hourly allowance and
+  // lock the user out, which is exactly what §6.2 forbids: a rejection must never cost
+  // the user anything.
   const counts = await sql`
     select count(*)::int as count
     from moderation_events
     where user_id = ${user.id}
       and gate = 'device'
+      and outcome = 'passed'
       and created_at >= now() - interval '1 hour'
   ` as { count: number }[];
 

@@ -205,6 +205,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST $BASE/auth/token \
 | POST | `/auth/anonymous` | — | Mint a profile + device secret + token (first launch) |
 | POST | `/auth/token` | — | Exchange {userId, deviceSecret} for a session token |
 | POST | `/request-upload` | Bearer | Presigned R2 PUT slot (§6.4) |
+| POST | `/gate1-rejected` | Bearer | Record an on-device Gate 1 miss (telemetry only) |
 | POST | `/analyze-palm` | Bearer | The reading pipeline, gates 2 and 3 (§6.5) |
 | GET | `/readings` | Bearer | The caller's readings, newest first |
 | POST | `/verify-subscription` | Bearer | Mirror a StoreKit JWS into `profiles` (§7.8) |

@@ -9,6 +9,7 @@ import { json } from "./lib/json.ts";
 import { analyzePalm } from "./routes/analyzePalm.ts";
 import { anonymous, token } from "./routes/auth.ts";
 import { deleteAccount } from "./routes/deleteAccount.ts";
+import { gate1Rejected } from "./routes/gate1Rejected.ts";
 import { listReadings } from "./routes/readings.ts";
 import { requestUpload } from "./routes/requestUpload.ts";
 import { verifySubscription } from "./routes/verifySubscription.ts";
@@ -19,6 +20,7 @@ const ROUTES: Record<string, { method: string; handler: Handler }> = {
   "/auth/anonymous":      { method: "POST", handler: anonymous },
   "/auth/token":          { method: "POST", handler: token },
   "/request-upload":      { method: "POST", handler: requestUpload },
+  "/gate1-rejected":      { method: "POST", handler: gate1Rejected },
   "/analyze-palm":        { method: "POST", handler: analyzePalm },
   "/readings":            { method: "GET",  handler: listReadings },
   "/verify-subscription": { method: "POST", handler: verifySubscription },

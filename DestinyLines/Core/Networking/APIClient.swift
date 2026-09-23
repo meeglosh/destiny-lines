@@ -136,6 +136,16 @@ actor APIClient {
         return response.reading
     }
 
+    /// Record an on-device Gate 1 miss (§6.2a). Instrumentation only: it carries the
+    /// detector's confidence and nothing else — no image, no object key.
+    func reportGate1Rejection(confidence: Float) async throws {
+        struct Payload: Encodable { let confidence: Float }
+        struct Response: Decodable { let status: String }
+        let _: Response = try await send(
+            "/gate1-rejected", method: "POST", body: Payload(confidence: confidence)
+        )
+    }
+
     // MARK: - Subscription mirroring
 
     /// POST the signed transaction JWS to verify-subscription (§7.8).

@@ -1,5 +1,47 @@
 # HANDOFF — Destiny Lines session state
 
+## September 23 — TestFlight 1.0 (6)
+
+Version **1.0 (6)** carries both of today's client-side changes: the rewritten rejection
+copy and the Gate 1 telemetry reporting. Yesterday's Gate 3 prompt fix was server-side
+and was already live for build 5 testers.
+
+Full suite green before archiving: 16 tests, 0 failures, 13 UI cases, the 3 documented
+skips. Archive verified as build 6 / `com.destiny-lines.app` before export.
+
+## September 23 — Gate 1 telemetry, and a rate-limit trap it exposed
+
+Gate 1 was the only gate producing no `moderation_events` row, because the `device` row
+is written at slot issuance — i.e. only after Gate 1 *passes*. Its rejection rate was
+therefore invisible, which is why the owner's "my palm was rejected" report had to be
+diagnosed from the absence of rows rather than from data.
+
+`POST /gate1-rejected` closes that. Authenticated, carries no image and no object key
+(§6.1.4), capped at 30 rows per user per hour so a looping client cannot amplify writes,
+and over the cap it accepts and drops rather than returning an error — the client is
+fire-and-forget and must never surface instrumentation failures to the user.
+
+**It also logs the confidence**, which is the part worth having. `ImageProcessor.detectHand`
+already computed the hand-pose scores and discarded them; it now returns the best one.
+"Gate 1 rejects 15% of attempts" is mildly interesting; "and 80% of those score 0.25-0.29
+against a 0.30 cutoff" says exactly what to do. `moderation_events.confidence` is a new
+nullable `real` column, applied to Neon and added to `db/schema.sql` (idempotent).
+
+**The trap:** `request-upload`'s rate limiter counted `gate = 'device'` rows *regardless
+of outcome*. Writing device/rejected rows would have made five failed framing attempts
+exhaust the 5-per-hour upload allowance and lock the user out for an hour — precisely
+what §6.2 forbids, and a far worse bug than the one being fixed. The limiter now filters
+`outcome = 'passed'`. Verified live: 8 Gate 1 rejections cost nothing, and the real
+allowance is still exactly 5 with the 6th refused.
+
+Endpoint verified live: confidence recorded, out-of-range clamped to 1, a malformed or
+absent body degrades to a null confidence rather than failing, 401 unauthenticated,
+405 on GET.
+
+Note for future deploys: `wrangler deploy` returns before global propagation finishes.
+Requests immediately after a deploy can hit an older version and 404 on a brand-new
+route; this looked like a routing bug and was not. Re-test after a few seconds.
+
 ## September 23 — first real reading, and the rejection screen rewritten
 
 **The success path is confirmed.** At 12:29 UTC on 23 September a real palm passed all

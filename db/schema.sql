@@ -64,7 +64,12 @@ create table if not exists moderation_events (
   created_at timestamptz not null default now(),
   gate       text not null check (gate in ('device','safety','classifier')),
   outcome    text not null check (outcome in ('passed','rejected')),
-  reason     text
+  reason     text,
+  -- Raw gate confidence, when the gate produces one. Gate 1 reports the best hand-pose
+  -- score it saw, so a rejection's distance from the threshold is recoverable: "Gate 1
+  -- rejects 15%" is mildly useful, "and 80% of those score 0.25-0.29" is actionable
+  -- (§6.2a). Null for gates that do not expose a score.
+  confidence real
 );
 
 create index if not exists moderation_events_user_created
@@ -74,3 +79,6 @@ create index if not exists moderation_events_user_created
 -- and the 24h strike window in recordStrike().
 create index if not exists moderation_events_user_gate_created
   on moderation_events (user_id, gate, created_at desc);
+
+-- Added 2026-09-23 alongside the Gate 1 telemetry endpoint. Safe to re-run.
+alter table moderation_events add column if not exists confidence real;

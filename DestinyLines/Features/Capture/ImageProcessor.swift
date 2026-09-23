@@ -10,10 +10,22 @@ enum ImageProcessor {
     /// by hand. See GateThresholds.swift for the value's provenance.
     static var gate1ConfidenceThreshold: Float { GateThresholds.gate1Confidence }
 
+    /// The verdict plus the score behind it. `bestConfidence` is reported with Gate 1
+    /// rejections so a miss's distance from the threshold is recoverable: knowing that
+    /// rejections cluster at 0.27 against a 0.30 cutoff is actionable in a way that a
+    /// bare rejection count is not (§6.2a).
+    struct HandDetection {
+        let detected: Bool
+        /// Highest hand-pose confidence seen, or 0 when Vision found no hand at all.
+        let bestConfidence: Float
+    }
+
     /// Gate 1: on-device hand detection (§6.2). Non-hands never leave the phone.
     /// Detects hand *pose*, so backs of hands pass here — palm-vs-dorsum is Gate 3's job.
-    static func detectHand(in image: UIImage) async throws -> Bool {
-        guard let cgImage = image.cgImage else { return false }
+    static func detectHand(in image: UIImage) async throws -> HandDetection {
+        guard let cgImage = image.cgImage else {
+            return HandDetection(detected: false, bestConfidence: 0)
+        }
 
         let request = VNDetectHumanHandPoseRequest()
         request.maximumHandCount = 2
@@ -23,8 +35,9 @@ enum ImageProcessor {
 
         return try await Task.detached(priority: .userInitiated) {
             try handler.perform([request])
-            let confidences = (request.results ?? []).map(\.confidence)
-            return confidences.contains { $0 >= gate1ConfidenceThreshold }
+            let best = (request.results ?? []).map(\.confidence).max() ?? 0
+            return HandDetection(detected: best >= gate1ConfidenceThreshold,
+                                 bestConfidence: best)
         }.value
     }
 

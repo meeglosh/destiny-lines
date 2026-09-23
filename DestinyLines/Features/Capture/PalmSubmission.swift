@@ -32,9 +32,20 @@ final class PalmSubmission {
         // GATE 1 — on-device. A miss here never leaves the phone (§6.2).
         // `.handNotFound`, not `.noHand`: this gate reads hand *pose*, so it misses on
         // framing and light far more often than on the absence of a hand.
-        let handDetected = (try? await ImageProcessor.detectHand(in: image)) ?? false
-        guard handDetected else {
+        let detection = (try? await ImageProcessor.detectHand(in: image))
+            ?? ImageProcessor.HandDetection(detected: false, bestConfidence: 0)
+        guard detection.detected else {
             state = .idle
+            // Fire-and-forget: Gate 1 was the only gate leaving no `moderation_events`
+            // row, so its rejection rate was invisible and a "my palm was rejected"
+            // report could not be traced. Detached so the rejection screen never waits
+            // on the network, and `try?` so instrumentation can never surface an error
+            // to the user. No image or key is sent — only the verdict (§6.1.4).
+            Task.detached {
+                try? await APIClient.shared.reportGate1Rejection(
+                    confidence: detection.bestConfidence
+                )
+            }
             return .rejection(.handNotFound)
         }
 
