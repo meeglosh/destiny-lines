@@ -1,5 +1,133 @@
 # HANDOFF — Destiny Lines session state
 
+Last updated: 2026-09-23, after TestFlight build 8. Read alongside `CLAUDE.md` (the spec,
+which this file does not repeat) and `REDESIGN.md` (the UI direction and its rationale).
+
+---
+
+## Start here
+
+**Live build: TestFlight 1.0 (8)**, uploaded 23 September 2026 and confirmed `VALID` by
+App Store Connect. It ships the **Lovable design** — indigo/lime, Space Grotesk, the
+intro → onboarding → auth → tabs flow. Screenshots of every screen: `screenshots/lovable/`.
+
+**Branch: `ui/lovable-restore`.** This is the live one.
+
+> **Three UI directions landed on 23 September, in this order. Do not confuse them.**
+> 1. `codex/product-redesign` — painted bitmap carnival. Builds 1–6. **Superseded.**
+> 2. `ui/native-design-system` — the same carnival redrawn in SwiftUI. Build 7. **Superseded.**
+> 3. `ui/lovable-restore` — the Lovable design. **Build 8. Current.**
+>
+> The owner's "go back to the original UI" meant the *Lovable* app (a separate repo,
+> `meeglosh/destiny-lines-app-depricated`), not an earlier carnival variant. Directions 1
+> and 2 were built before that was clear. None of the three is merged to `main`.
+
+### Backend (live, verified)
+
+| | |
+|---|---|
+| Worker | <https://destiny-lines-api.dry-base-037d.workers.dev> |
+| Cloudflare | GAPCO account `db5999b71924e19f08ef98de6e57677d` |
+| Neon | project `snowy-fog-78994004`, branch `production`, Postgres 18, `aws-us-east-2` |
+| R2 | `destiny-lines-palms`, bound natively, `palms/` expires after 1 hour |
+| Source | `workers/` — see `workers/SETUP.md` |
+
+Endpoints: `POST /auth/anonymous`, `/auth/signup`, `/auth/signin`, `/auth/token`,
+`/request-upload`, `/analyze-palm`, `/gate1-rejected`, `/verify-subscription`,
+`/delete-account`, and `GET /me`, `GET /readings`.
+
+### Tests
+
+Full suite green on iPhone 17: 12 tests, 0 failures, 2 skipped. Local StoreKit is **broken
+at the toolchain level** on this machine (proven with a from-scratch control project), so
+`StoreManagerTests` is disabled with evidence in comments and purchase UI assertions
+self-skip. Not fixable locally; needs ASC products and a device.
+
+### What has never been exercised
+
+- **Sign-up and sign-in through the app.** Both are smoke-tested with `curl` only.
+- **A real palm through the system camera.** Capture changed from a custom
+  `AVCaptureSession` to `UIImagePickerController` in build 8 and has not run on hardware.
+- **Any purchase**, anywhere — see the StoreKit note above.
+
+---
+
+## Open items (in rough priority order)
+
+1. **Decide which branch becomes `main`.** Three UI branches exist and none is merged.
+   Build 8 ships from `ui/lovable-restore`. Collapsing this is worth doing before more
+   work stacks up, because every further change has to pick a branch.
+2. **Retire the Supabase project** (owner — needs a login this machine does not have).
+   Project `lbcenouizvrsroxpfqxw`, org `ihyskummaqcealakonjh`. Its URL and publishable key
+   are in git history; the key is public by design and RLS scoped it, so this is teardown
+   rather than a leak — but it still holds real tester rows. **Delete it, do not pause it.**
+3. **Create the subscriptions in App Store Connect** (owner). Until they exist, purchases
+   cannot be tested anywhere. Product IDs are in `StoreProducts.swift` per CLAUDE.md §7.6.
+4. **Device test**: sign-up, sign-in, and a real palm end to end through the system camera.
+5. **`FREE_TIER_CEILING = 20`** is a TEMPORARY beta override and now lives in **two**
+   places — `workers/src/routes/analyzePalm.ts` (enforced) and `workers/src/routes/account.ts`
+   (displayed by the meter). They are deliberately kept in step, because a meter that
+   disagrees with the server is worse than no meter. **Revert both to 1 before public
+   launch** (CLAUDE.md §6.5).
+6. **Accessibility + Dynamic Type pass** (CLAUDE.md §13 step 14) — not started, but now
+   *possible*: the painted layouts that made it unreachable are gone, every screen scrolls,
+   and the type scale runs through `relativeTo:`. One known pattern to sweep: any view
+   rendering a capitalised display title needs an explicit `.accessibilityLabel`, or
+   VoiceOver reads the shouted string.
+7. **Gate 1 / Gate 3 threshold calibration**, blocked on the owner's 200+ labelled photo
+   set (CLAUDE.md §6.2a). Include drawn and rendered hands in the negatives: Gate 3 passed
+   the app's own hand artwork at the provisional 0.75 threshold, and only the reading
+   model's refusal marker caught it. Gate 1 rejections are now logged with their
+   confidence (`moderation_events.confidence`), so real-world distribution is accumulating.
+8. **Prune the unused carnival assets.** `bg_*`, `btn_*`, `nav_*` and `hand_guide` are
+   still bundled and still guarded by `ArtAssetTests`, but nothing references them. Cuts
+   app size; safe once the branch question is settled.
+
+---
+
+## Working conventions (established, follow these)
+
+- **Never edit `project.pbxproj`** — change `project.yml`, then `xcodegen generate` (a
+  `postGenCommand` patches the StoreKit config onto the test scheme).
+- **Ship flow**: bump `CURRENT_PROJECT_VERSION` in `project.yml` → `xcodegen generate` →
+  `xcodebuild archive` → `xcodebuild -exportArchive`. **The export also uploads**
+  (`build/ExportOptions.plist` sets `destination: upload`), so do not run `altool`
+  afterwards. Pass the GAPCO key: `-authenticationKeyPath
+  ~/.appstoreconnect/private_keys/AuthKey_9P25T9UA6L.p8 -authenticationKeyID 9P25T9UA6L
+  -authenticationKeyIssuerID b24f8676-542c-4f39-93de-7f011745a5f0`. Team `XM2SC5YZ8C`,
+  bundle `com.destiny-lines.app`. Never commit the key. The old Kenzora key `657V374P5H`
+  must not be used.
+- **Check a build really processed** with the App Store Connect API rather than assuming;
+  `Upload succeeded` only means Apple accepted the bytes.
+- **Deploying the Worker** needs `workers/.cf.env` (gitignored): the default `wrangler`
+  login on this machine points at a *different* Cloudflare account than the one holding
+  the R2 bucket. Source it, never `wrangler logout` — that would break other projects.
+  `wrangler deploy` also returns before global propagation finishes, so a brand-new route
+  can 404 for a few seconds afterwards.
+- **`wrangler r2 object get` reads LOCAL storage without `--remote`**, and reports "The
+  specified key does not exist" for an object that is really there. This looks exactly
+  like a broken presigner.
+- **Verify visually**: build, install, launch with `SIMCTL_CHILD_DEBUG_ROUTE=<route>`,
+  screenshot with `xcrun simctl io`. Routes: `intro, onboarding, auth, home, history,
+  history-empty, profile, reading, privacy, paywall` — see `RootView.applyDebugRoute`.
+  Verification sims: iPhone 17 `DB8808FC-92F7-408F-98E6-9FDCDCBDF048`, iPhone 17e
+  `6ADFA513-CBC2-4561-BF54-25F7522AAE72`.
+- **Simulator state outlives an app uninstall.** The Keychain keeps sessions and
+  `UserDefaults` keeps first-run flags, so a fresh install inherits both — which silently
+  broke two tests before it was understood. Debug launches reset the flags and skip the
+  server refresh for this reason. `xcrun simctl erase` is the only reliable reset, and it
+  is also the only way to clear an unanswered permission alert, which SpringBoard
+  otherwise re-presents on every launch and bleeds into unrelated screenshots.
+- Reference screenshots live in `screenshots/`, refreshed on each UI change. `lovable/` is
+  current; `native/`, `carnival/`, `component-ux/`, `motion/`, `redesign/` are historical.
+
+---
+
+# History
+
+Newest first. Entries above the September 22 backend migration describe UI directions that
+have since been superseded — see the warning in **Start here**.
+
 ## September 23 — the Lovable design, rebuilt in SwiftUI
 
 The carnival is gone entirely. The app now follows the design and flow of
@@ -348,33 +476,3 @@ Version **1.0 (2)** of the carnival restoration uploaded successfully to GAPCO A
 The owner requested returning to the original carnival references. `codex/product-redesign` now restores those visuals while preserving camera/audio reliability fixes. See `REDESIGN.md` and `screenshots/carnival/` for the current implementation. The journal screenshots are historical. Camera geometry now follows the actual viewfinder interior; the older alignment notes below are superseded.
 
 Last updated: 2026-08-25 (after commit `dec691c`). Read alongside `CLAUDE.md` (the spec, which this file does not repeat).
-
-## Where things stand
-
-- **App is feature-complete for beta**: full pipeline (capture → gates → reading), history, share card, paywall UI, settings, global nav. The backend was rewritten on 22 September 2026 for Neon + Cloudflare Workers and is deployed and verified end-to-end — see the migration entry at the top of this file.
-- **App Store account**: migrated to **GAPCO Limited Liability Company** — team `XM2SC5YZ8C`, bundle `com.destiny-lines.app` (commit `548a4ea`). Build numbering restarted at **1** on the new app record; build 1 was uploaded to TestFlight under GAPCO. The earlier Kenzora Games identifiers (`7K9WY5T49S`, `com.kenzoragames.Destiny-Lines`, builds 1–16) are historical.
-- **UI consistency overhaul landed** (`dec691c`): all screens share one layout rule (per-asset baked-margin registry `ArtInsets.measured` in `ArtScreen.swift`; content width-fill, top-pinned via `ArtLayout.standardFrame`), nav bar flush to the physical bottom on all 5 tabs, READ is a resting Capture tab, back/close buttons at one fixed position via `ArtChrome`, Share/Reading-overview/Capture scroll instead of clipping, share insight rows re-paired to their icon wells, paywall full-bleeds its foot, and camera captures now crop to the viewfinder region (WYSIWYG) before Gate 1.
-- **Tests**: full suite green (iPhone 17 destination). Local StoreKit testing is **broken at the toolchain level** on this machine (proven with a from-scratch control project) — `StoreManagerTests` is `.disabled` with evidence in comments; purchase UI tests self-skip. Not fixable locally.
-
-## Open items (in rough priority order)
-
-1. **Retire the Supabase project.** The Worker is live and verified, so this is now unblocked. Its URL and
-   publishable key are in git history (`DestinyLines/Core/Networking/SupabaseConfig.swift`,
-   removed 22 September 2026). The publishable key is public by design and RLS scoped it,
-   so this is teardown rather than a leak — but leaving a paused project holding real user
-   rows is worth avoiding. Delete the project, do not merely pause it.
-2. **TestFlight authentication resolved.** GAPCO API key `AuthKey_9P25T9UA6L.p8` is in `~/.appstoreconnect/private_keys/`; the owner supplied issuer ID `b24f8676-542c-4f39-93de-7f011745a5f0`. Use these with `xcodebuild -exportArchive -allowProvisioningUpdates` and the `-authenticationKeyPath`, `-authenticationKeyID`, and `-authenticationKeyIssuerID` arguments. ExportOptions destination `upload` both exports and uploads, so do not upload again with altool. Xcode account-based export failed; API-key authentication refreshed signing and succeeded. Never commit the private key. Do not use old Kenzora key `657V374P5H`.
-3. **Subscriptions not yet created in App Store Connect** (owner task). Until then, purchases can't be tested anywhere (local StoreKit is broken, sandbox needs ASC products). Product IDs are in the constants file per CLAUDE.md §7.6.
-4. **Art re-exports needed (owner/Photoshop)**: `bg_capture`, `bg_reading`, `bg_share`, `bg_paywall` have circular button wells baked in that now show as faint ghost rings near the standardized chrome. `bg_history`, `bg_list`, `bg_message` imagesets are unreferenced (delete or repurpose). After any re-export, re-measure margins and update `ArtInsets.measured` (method documented at the registry).
-5. **Device test of the camera flow, and the first real reading**: the viewfinder WYSIWYG crop fix (`ImageProcessor.crop(_:toAspect:)`, `PalmSubmission.submit(_:croppedToAspect:)`) can't be exercised in the simulator (no live camera). This is also the only way to exercise a real palm through `analyze-palm` and get an actual reading back — the live pipeline has so far only been verified on a rejection path. Verify on hardware once a GAPCO build is on TestFlight.
-6. **`FREE_TIER_CEILING = 20`** in `workers/src/routes/analyzePalm.ts` is a TEMPORARY beta override — **revert to 1 before public launch** (CLAUDE.md §6.5).
-7. **Accessibility + Dynamic Type pass** (CLAUDE.md §13 step 14) — not started.
-8. **Gate 1/Gate 3 threshold calibration** blocked on the owner's 200+ labeled photo set (CLAUDE.md §6.2a). Add drawn/rendered hands to the negatives: on 22 September 2026 Gate 3 passed the app's own hand artwork at the provisional 0.75 threshold, and only the reading model's refusal marker caught it.
-
-## Working conventions (established, follow these)
-
-- **Never edit `project.pbxproj`** — change `project.yml`, run `xcodegen generate` (a `postGenCommand` patches the StoreKit config onto the test scheme).
-- **Verify visually**: build, install to simulator, launch with `SIMCTL_CHILD_DEBUG_ROUTE=<route>` (routes incl. `home, read, capture, align, analyzing, rejection, reading, reading-indepth, reading-lines, share, history, history-empty, insights, settings, paywall` — see `RootView.applyDebugRoute`), screenshot via `xcrun simctl io ... screenshot`. Two verification sims: iPhone 17 `DB8808FC-92F7-408F-98E6-9FDCDCBDF048`, iPhone 17e `6ADFA513-CBC2-4561-BF54-25F7522AAE72`.
-- **Overlay calibration** is done by pixel-measuring the art PNGs with python3/PIL/numpy (luminance scans + gridline crops), not by eye. `art.rect(...)` fractions are always relative to the **full raw image**, regardless of how the screen crops it.
-- **Ship flow**: bump `CURRENT_PROJECT_VERSION` in `project.yml` → `xcodegen generate` → `xcodebuild archive` → `-exportArchive` (ExportOptions: `app-store-connect`, team `XM2SC5YZ8C`) → `xcrun altool --upload-app` with the GAPCO key.
-- Reference screenshots for every screen live in `screenshots/` and are refreshed on each UI change.
