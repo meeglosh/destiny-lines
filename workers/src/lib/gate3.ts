@@ -18,7 +18,7 @@ export const GATE3_MODEL = "gpt-5.4-nano";
 // genuine palms shot in poor light. Naming the failure mode in the prompt fixed it
 // deterministically and changed no other verdict in the probe set.
 export const GATE3_PROMPT =
-  "Decide if the image is a clear PHOTOGRAPH of a real human PALM (palmar side, lines visible). Backs of hands are not palms. Drawings, illustrations, paintings, 3D renders, statues, mannequins, gloves and screenshots of hands are NOT palms — set is_palm false with reason no_hand.";
+  "Decide if the image is a clear PHOTOGRAPH of a real human PALM (palmar side, lines visible). Backs of hands are not palms. Drawings, illustrations, paintings, 3D renders, statues, mannequins, gloves and screenshots of hands are NOT palms. Set is_palm false with reason no_hand.";
 
 export const GATE3_SCHEMA = {
   type: "object",

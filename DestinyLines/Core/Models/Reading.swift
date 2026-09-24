@@ -29,6 +29,34 @@ struct ReadingContent: Codable, Hashable {
     }
 }
 
+extension ReadingContent {
+    /// Apply the copy style to new API results and previously cached journal entries.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(Int.self, forKey: .version)
+        tier = try values.decode(Reading.Tier.self, forKey: .tier)
+        summary = try values.decode(String.self, forKey: .summary).withoutEmDashes
+        lines = try values.decode(PalmLines.self, forKey: .lines)
+        for key in [\PalmLines.life, \.head, \.heart, \.fate] {
+            lines[keyPath: key].title = lines[keyPath: key].title.withoutEmDashes
+            lines[keyPath: key].subtitle = lines[keyPath: key].subtitle.withoutEmDashes
+            lines[keyPath: key].body = lines[keyPath: key].body.withoutEmDashes
+            lines[keyPath: key].traits = lines[keyPath: key].traits?.map(\.withoutEmDashes)
+        }
+        timeline = try values.decode(Timeline.self, forKey: .timeline)
+        timeline.nearFuture = timeline.nearFuture.withoutEmDashes
+        timeline.thisYear = timeline.thisYear?.withoutEmDashes
+        timeline.longTerm = timeline.longTerm?.withoutEmDashes
+        keyInsights = try values.decode([String].self, forKey: .keyInsights).map(\.withoutEmDashes)
+    }
+}
+
+private extension String {
+    var withoutEmDashes: String {
+        replacingOccurrences(of: #"\h*\u2014\h*"#, with: ", ", options: .regularExpression)
+    }
+}
+
 struct PalmLines: Codable, Hashable {
     var life: PalmLine
     var head: PalmLine
@@ -98,7 +126,7 @@ enum RejectionReason: String, Codable {
         case .noHand:
             return "No palm appeared in the glass."
         case .backOfHand:
-            return "That is the back of your hand — the lines live on the other side."
+            return "That is the back of your hand. The lines live on the other side."
         case .tooDark:
             return "The light is too dim for the lines to speak."
         case .tooBlurry:

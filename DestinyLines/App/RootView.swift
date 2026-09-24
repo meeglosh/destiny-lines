@@ -65,7 +65,7 @@ struct RootView: View {
                 summary: "A palm of rare warmth and steady purpose.",
                 lines: PalmLines(
                     life: PalmLine(title: "Life Line", subtitle: "Your vitality and major life changes.",
-                                   body: "Deep and unbroken, your life line sweeps wide around the mount of Venus — a sign of stamina and appetite for the world.",
+                                   body: "Deep and unbroken, your life line sweeps wide around the mount of Venus, a sign of stamina and appetite for the world.",
                                    traits: ["Resilient", "Warm", "Steady"]),
                     head: PalmLine(title: "Head Line", subtitle: "Your mind, intellect and decision making.",
                                    body: "Long and gently sloped, your head line shows a mind that weighs before it leaps, then commits without looking back.",
@@ -79,7 +79,7 @@ struct RootView: View {
                 ),
                 timeline: Timeline(
                     nearFuture: "A door you knocked on months ago finally opens; enter without apology.",
-                    thisYear: "The year rewards patient building over quick wins — the lines favor foundations.",
+                    thisYear: "The year rewards patient building over quick wins. The lines favor foundations.",
                     longTerm: "The long road bends toward work that carries your name and a table full of friends."
                 ),
                 keyInsights: [

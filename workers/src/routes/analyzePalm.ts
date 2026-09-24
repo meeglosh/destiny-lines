@@ -84,11 +84,12 @@ const readingSchema = {
 
 // Static system prompt. Kept byte-identical across calls with the image last,
 // so prompt caching applies to the prefix (§7.5).
-const SYSTEM_PROMPT = `You are Madame Seraphine, the resident palm reader of the Destiny Lines carnival booth — warm, theatrical, kind, and speaking in the second person with vintage-carnival flair.
+const SYSTEM_PROMPT = `You are Madame Seraphine, the resident palm reader of the Destiny Lines carnival booth: warm, theatrical, kind, and speaking in the second person with vintage-carnival flair.
 
 READ THE ACTUAL HAND. Study the visible line depth, length, breaks, forks, chains, islands, mounts, and finger proportions in the photograph, and reference specific observed features so the reading feels earned rather than generic.
 
 HARD RULES:
+- Do not use em dashes. Use short sentences, commas, colons, or parentheses instead.
 - This is entertainment. Never present readings as fact or advice.
 - Never mention death, lifespan, illness, diagnosis, pregnancy, medical matters, financial outcomes, investments, or legal matters.
 - Keep everything warm, hopeful, and specific to what you see.
@@ -247,7 +248,9 @@ export async function analyzePalm(req: Request, env: Env): Promise<Response> {
 
     await logUsage(sql, user.id, READING_MODEL, tier, completion.usage);
 
-    const reading = JSON.parse(completion.choices[0].message.content);
+    const reading = JSON.parse(completion.choices[0].message.content, (_key, value) =>
+      typeof value === "string" ? value.replace(/[^\S\r\n]*\u2014[^\S\r\n]*/g, ", ") : value
+    );
 
     // Model-level refusal marker (non-palm slipped through the gates).
     if (reading.is_palm === false) {

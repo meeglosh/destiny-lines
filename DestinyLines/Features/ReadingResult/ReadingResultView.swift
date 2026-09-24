@@ -128,7 +128,7 @@ struct ReadingResultView: View {
         }
     }
     private var shareText: String {
-        "Destiny Lines — My Palm Reading\n\n" + content.summary + "\n\n" +
+        "Destiny Lines: My Palm Reading\n\n" + content.summary + "\n\n" +
         content.lines.ordered.map { "\($0.line.title)\n\($0.line.body)" }.joined(separator: "\n\n") +
         "\n\nFor entertainment and reflection only."
     }

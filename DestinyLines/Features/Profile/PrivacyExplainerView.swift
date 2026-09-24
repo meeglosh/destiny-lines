@@ -37,7 +37,7 @@ struct PrivacyExplainerView: View {
 
                 point(icon: "arrow.up.forward.app.fill",
                       title: "One trusted analyst",
-                      body: "To create your reading, the photo is sent to OpenAI, the AI service that studies the lines. OpenAI may keep it briefly for safety monitoring — up to 30 days — and it is not used to train their models. Storage during upload is handled by Cloudflare.")
+                      body: "To create your reading, the photo is sent to OpenAI, the AI service that studies the lines. OpenAI may keep it briefly for safety monitoring (up to 30 days), and it is not used to train their models. Storage during upload is handled by Cloudflare.")
 
                 point(icon: "iphone",
                       title: "Checked on your phone first",
