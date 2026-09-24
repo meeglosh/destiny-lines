@@ -14,10 +14,13 @@ import { gate1Rejected } from "./routes/gate1Rejected.ts";
 import { listReadings } from "./routes/readings.ts";
 import { requestUpload } from "./routes/requestUpload.ts";
 import { verifySubscription } from "./routes/verifySubscription.ts";
+import { policy } from "./routes/policies.ts";
 
 type Handler = (req: Request, env: Env) => Promise<Response>;
 
 const ROUTES: Record<string, { method: string; handler: Handler }> = {
+  "/privacy":             { method: "GET", handler: policy },
+  "/terms":               { method: "GET", handler: policy },
   "/auth/anonymous":      { method: "POST", handler: anonymous },
   "/auth/token":          { method: "POST", handler: token },
   "/auth/signup":         { method: "POST", handler: signUp },

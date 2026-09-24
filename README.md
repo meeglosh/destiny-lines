@@ -14,5 +14,6 @@ Run the iOS tests using the DestinyLines scheme. Backend checks: `npm run typech
 and `npm test` in `workers/`.
 
 See [current release status](Scripts/TESTFLIGHT-REBUILD.md) and [handoff](HANDOFF.md).
-Build 9 is prepared but not uploaded; subscription pricing and policy publication
-are awaiting the explicit approvals requested by automatic approval review.
+Build 1.0 (9) is uploaded, processed, and available to the Internal TestFlight group.
+Approved US subscription prices and policy pages are configured. End-to-end sandbox
+purchase/restore validation remains outstanding; see the release status for details.
