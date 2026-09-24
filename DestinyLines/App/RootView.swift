@@ -117,7 +117,7 @@ struct RootView: View {
         case "privacy":
             appState.phase = .tabs
             appState.navigate(.privacyExplainer)
-        case "scanner":
+        case "scanner", "processing":
             appState.phase = .tabs
             appState.showScanner = true
         case "paywall":

@@ -1,3 +1,14 @@
+# Unreleased artwork and processing animation
+
+Replaced current celestial brand mark and app icon, and added generated gold palm,
+celestial hero and journal artwork. Native SwiftUI processing animation uses the
+old carnival video's sweeping halo as inspiration, respects Reduce Motion, pauses
+outside active scenes and displays actual preparation/analysis status. Capture
+controls are hidden while processing. Five targeted simulator UI tests passed.
+Visual evidence and motion recording: `screenshots/celestial-refresh/`.
+Asset paths and full built-in imagegen prompts: `designs/generated-art/ART-DIRECTION.md`.
+No release archive, version bump, deployment or TestFlight upload.
+
 # Unreleased voice settings work
 
 Profile → Settings → Reading Voice now offers Marin/Cedar. The user approved five

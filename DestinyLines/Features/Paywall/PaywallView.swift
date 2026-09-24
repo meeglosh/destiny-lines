@@ -17,11 +17,7 @@ struct PaywallView: View {
             }.padding(.horizontal, 20)
             ScrollView {
                 VStack(spacing: 24) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 24).fill(Theme.subtleGradient)
-                        Image("CelestialMark").resizable().scaledToFit().padding(24)
-                            .shadow(color: Theme.primary.opacity(0.2), radius: 20)
-                    }.frame(height: 190)
+                    CelestialHero()
                     CelestialBadge(title: "DESTINY PASS")
                     Text("Go deeper into\nyour own story.").font(Typography.title).multilineTextAlignment(.center)
                     Text("More perspectives. Richer readings. A journal of discovery, always close at hand.")

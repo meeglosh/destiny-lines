@@ -26,20 +26,22 @@ struct ScannerView: View {
             }.padding(.horizontal, 12)
             ScrollView {
                 VStack(spacing: 20) {
-                    Picker("Hand to photograph", selection: $hand) {
-                        Text("Left hand").tag("Left")
-                        Text("Right hand").tag("Right")
-                    }.pickerStyle(.segmented).disabled(busy)
-                    Text("Position your **\(hand.lowercased()) palm** flat in the photo. Keep your fingers gently spread under soft light.")
-                        .font(Typography.body).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                    if !busy {
+                        Picker("Hand to photograph", selection: $hand) {
+                            Text("Left hand").tag("Left")
+                            Text("Right hand").tag("Right")
+                        }.pickerStyle(.segmented).disabled(busy)
+                        Text("Position your **\(hand.lowercased()) palm** flat in the photo. Keep your fingers gently spread under soft light.")
+                            .font(Typography.body).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                    }
                     ZStack {
                         RoundedRectangle(cornerRadius: 32).fill(Theme.subtleGradient)
                         VStack(spacing: 12) {
-                            PalmMap().frame(height: 285)
-                            CelestialBadge(title: busy ? "READING YOUR PALM" : "YOUR PALM, YOUR PERSPECTIVE", icon: "hand.raised")
+                            PalmProcessingArtwork(isActive: busy).frame(height: 285)
+                            CelestialBadge(title: busy ? (processing ? "READING YOUR PALM" : "PREPARING YOUR PHOTO") : "YOUR PALM, YOUR PERSPECTIVE", icon: "hand.raised")
                             if busy {
                                 ProgressView().tint(Theme.primary)
-                                Text(processing ? "Creating your reading…" : "Preparing your photo…").font(Typography.label)
+                                Text(processing ? "Creating your reading…" : "Preparing your photo…").font(Typography.label).accessibilityIdentifier("processingStatus")
                                 Text("This can take a minute. Keep the app open.").font(Typography.caption).foregroundStyle(Theme.textSecondary)
                             } else {
                                 Text("Use the camera or choose a palm photo.").font(Typography.caption).foregroundStyle(Theme.textSecondary)
@@ -49,12 +51,14 @@ struct ScannerView: View {
                     if let error {
                         Text(error).font(Typography.secondary).foregroundStyle(Theme.error).multilineTextAlignment(.center).accessibilityLabel("Photo error: \(error)").accessibilityIdentifier("scannerError")
                     }
-                    PrimaryButton(title: "Take Photo", isEnabled: !busy, isBusy: busy) { Task { await openCamera() } }
-                    PhotosPicker(selection: $pickerItem, matching: .images) {
-                        Label("Import Palm Photo", systemImage: "photo.on.rectangle").font(Typography.button)
-                            .frame(maxWidth: .infinity).padding(16)
-                            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
-                    }.disabled(busy)
+                    if !busy {
+                        PrimaryButton(title: "Take Photo", isEnabled: !busy, isBusy: busy) { Task { await openCamera() } }
+                        PhotosPicker(selection: $pickerItem, matching: .images) {
+                            Label("Import Palm Photo", systemImage: "photo.on.rectangle").font(Typography.button)
+                                .frame(maxWidth: .infinity).padding(16)
+                                .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+                        }.disabled(busy)
+                    }
                     Label("Your photo is sent to OpenAI for analysis and deleted from our storage after processing.", systemImage: "lock.shield")
                         .font(Typography.caption).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
                     Text("For entertainment and reflection only.").font(Typography.caption).foregroundStyle(Theme.textSecondary)
@@ -63,6 +67,11 @@ struct ScannerView: View {
         }
         .foregroundStyle(Theme.text).appBackground(gradient: true)
         .interactiveDismissDisabled(busy)
+        .onAppear {
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["DEBUG_ROUTE"] == "processing" { busy = true; processing = true }
+            #endif
+        }
         .sheet(isPresented: $camera) {
             CameraPicker { image in
                 camera = false

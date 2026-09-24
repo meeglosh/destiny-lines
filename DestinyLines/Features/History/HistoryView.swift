@@ -21,7 +21,7 @@ struct HistoryView: View {
                 if store.readings.isEmpty {
                     GlassCard {
                         VStack(spacing: 20) {
-                            Image(systemName: "book.closed").font(.system(size: 48)).foregroundStyle(Theme.primary)
+                            Image("CelestialJournal").resizable().scaledToFit().frame(height: 160).accessibilityHidden(true)
                             Text("Your story starts here").font(Typography.titleSmall)
                             Text("Your saved readings will appear here after your first palm scan.")
                                 .font(Typography.body).multilineTextAlignment(.center).foregroundStyle(Theme.textSecondary)

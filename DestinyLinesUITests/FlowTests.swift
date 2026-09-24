@@ -8,6 +8,17 @@ final class FlowTests: XCTestCase {
         app.launch()
         return app
     }
+    func testProcessingShowsStatusWithoutCaptureControls() {
+        let app = XCUIApplication()
+        app.launchEnvironment["DEBUG_ROUTE"] = "processing"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["processingStatus"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["processingStatus"].label, "Creating your reading…")
+        XCTAssertFalse(app.buttons["Take Photo"].exists)
+        XCTAssertFalse(app.buttons["Import Palm Photo"].exists)
+        XCTAssertFalse(app.buttons["Close scanner"].isEnabled)
+    }
+
     func testReadingVoiceChoicePersists() {
         let app = launch("profile")
         let settings = app.buttons["readingVoiceSettings"]

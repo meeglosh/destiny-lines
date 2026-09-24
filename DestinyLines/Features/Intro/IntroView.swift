@@ -7,8 +7,7 @@ struct IntroView: View {
             VStack(spacing: 24) {
                 CelestialHeader(subtitle: "A moment of wonder")
                 Spacer(minLength: 20)
-                Image("CelestialMark").resizable().scaledToFit().frame(width: 180, height: 180)
-                    .shadow(color: Theme.primary.opacity(0.18), radius: 30)
+                CelestialHero()
                 CelestialBadge(title: "WELCOME TO DESTINY LINES")
                 Text("The universe is vast.\nStart with your hands.").font(Typography.title).multilineTextAlignment(.center)
                 Text("Explore the ancient art of palmistry through a new lens. A personal AI reading, a quiet moment, a different perspective.")
