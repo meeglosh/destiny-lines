@@ -1,4 +1,12 @@
-# Unreleased artwork and processing animation
+# Build 11 release requested and uploaded
+
+The user explicitly requested a new TestFlight build on September 24, 2026.
+Signed version 1.0 (11), archive `build/DestinyLines-b11.xcarchive`, uploaded successfully.
+Upload ID: `7eb20a54-2a0e-4ee7-b548-037a24297394`.
+Includes the latest artwork/animation and voice selection UI. Premium narration backend
+is still disabled; do not claim audio playback is ready. See `Scripts/PREMIUM-NARRATION.md`.
+
+# Artwork and processing animation (included in build 11)
 
 Replaced current celestial brand mark and app icon, and added generated gold palm,
 celestial hero and journal artwork. Native SwiftUI processing animation uses the
@@ -9,7 +17,7 @@ Visual evidence and motion recording: `screenshots/celestial-refresh/`.
 Asset paths and full built-in imagegen prompts: `designs/generated-art/ART-DIRECTION.md`.
 No release archive, version bump, deployment or TestFlight upload.
 
-# Unreleased voice settings work
+# Voice settings (client included in build 11; backend pending)
 
 Profile → Settings → Reading Voice now offers Marin/Cedar. The user approved five
 new premium narrations per month with free saved replays. Client and backend code

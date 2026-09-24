@@ -1,3 +1,20 @@
+# September 24: Build 11 release
+
+The user explicitly requested a new TestFlight build after approving the artwork refresh.
+Version **1.0 (11)** was archived successfully and uploaded with Xcode on September 24.
+Archive: `build/DestinyLines-b11.xcarchive`.
+Upload ID: `7eb20a54-2a0e-4ee7-b548-037a24297394`.
+Source includes artwork/animation commit `68074e4` and voice settings commit `3f865bb`.
+Five focused artwork/navigation/processing UI checks passed before release.
+
+Includes regenerated app icon, brand mark, gold palm, hero and journal illustrations;
+native sweeping-halo processing animation with Reduce Motion support; and Marin/Cedar
+voice settings. Premium narration backend remains disabled pending migration, private
+R2 storage and real audio validation. This limitation is included in beta testing notes.
+Actual device purchase/restore validation remains outstanding.
+
+Only this release was authorized. Future builds still require an explicit request.
+
 # Current release rule
 
 Only cut a build or upload to TestFlight when the user explicitly requests it.

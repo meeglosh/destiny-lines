@@ -1,6 +1,6 @@
 # Premium narration and voice settings
 
-Implemented on `codex/stitch-native-rebuild`; not deployed or released.
+Implemented on `codex/stitch-native-rebuild`. Client included in TestFlight build 11; backend not deployed.
 
 Profile → Settings → Reading Voice offers Marin and Cedar using
 `gpt-4o-mini-tts-2025-12-15`. The selected voice is stored per account in local
