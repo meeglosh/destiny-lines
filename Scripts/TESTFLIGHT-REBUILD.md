@@ -3,6 +3,8 @@
 User explicitly requested this release. Version **1.0 (12)** archived and uploaded
 successfully. Archive: `build/DestinyLines-b12.xcarchive`.
 Upload ID: `7f295c01-3324-40ce-b644-adf82f7296c3`.
+Apple processing is **VALID**, internal status **IN_BETA_TESTING**. Existing Internal
+group membership and saved English testing notes were verified. Notifications enabled.
 Includes original halo scan soundtrack and persistent mute control (`9c8e166`),
 Life Line default and StoreKit diagnostics (`8a4fc91`). Five focused tests passed.
 The extracted soundtrack is present in the signed archive. In-app purchase product
