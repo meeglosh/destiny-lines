@@ -4,6 +4,9 @@ The user explicitly requested a new TestFlight build after approving the artwork
 Version **1.0 (11)** was archived successfully and uploaded with Xcode on September 24.
 Archive: `build/DestinyLines-b11.xcarchive`.
 Upload ID: `7eb20a54-2a0e-4ee7-b548-037a24297394`.
+Apple processing is **VALID** and internal status is **IN_BETA_TESTING**.
+Membership in the existing Internal group was verified; English testing notes are saved
+and automatic beta notifications are enabled. Build ID matches the upload ID.
 Source includes artwork/animation commit `68074e4` and voice settings commit `3f865bb`.
 Five focused artwork/navigation/processing UI checks passed before release.
 

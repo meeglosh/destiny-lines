@@ -3,6 +3,9 @@
 The user explicitly requested a new TestFlight build on September 24, 2026.
 Signed version 1.0 (11), archive `build/DestinyLines-b11.xcarchive`, uploaded successfully.
 Upload ID: `7eb20a54-2a0e-4ee7-b548-037a24297394`.
+Apple processing is **VALID** and internal status is **IN_BETA_TESTING**.
+Membership in the existing Internal group was verified; English testing notes are saved
+and automatic beta notifications are enabled. Build ID matches the upload ID.
 Includes the latest artwork/animation and voice selection UI. Premium narration backend
 is still disabled; do not claim audio playback is ready. See `Scripts/PREMIUM-NARRATION.md`.
 
