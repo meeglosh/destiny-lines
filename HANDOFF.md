@@ -1,3 +1,11 @@
+# Unreleased scan soundtrack
+
+The user's original analyzing_halo.mp4 audio was extracted losslessly to
+`Resources/ScanAudio/palm_scan.m4a` and now loops during scanner processing.
+Includes a persistent sound toggle, Silent Mode support, and stops on completion,
+failure, leaving the scanner, or backgrounding. See `Scripts/SCAN-AUDIO.md`.
+No new TestFlight build requested or uploaded.
+
 # Unreleased Life Line default and purchase diagnosis
 
 Reading results now open on Life (the first segment); focused UI test passed.

@@ -6,6 +6,9 @@ struct ScannerView: View {
     @Environment(AppState.self) private var appState
     @Environment(ReadingStore.self) private var readings
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("scanSoundMuted") private var soundMuted = false
+    @State private var scanSound = ScanSound()
     @State private var submission = PalmSubmission()
     @State private var pickerItem: PhotosPickerItem?
     @State private var camera = false
@@ -40,6 +43,14 @@ struct ScannerView: View {
                             PalmProcessingArtwork(isActive: busy).frame(height: 285)
                             CelestialBadge(title: busy ? (processing ? "READING YOUR PALM" : "PREPARING YOUR PHOTO") : "YOUR PALM, YOUR PERSPECTIVE", icon: "hand.raised")
                             if busy {
+                                Button {
+                                    soundMuted.toggle()
+                                } label: {
+                                    Label(soundMuted ? "Sound off" : "Sound on", systemImage: soundMuted ? "speaker.slash" : "speaker.wave.2")
+                                        .font(Typography.caption).padding(10)
+                                }
+                                .accessibilityLabel(soundMuted ? "Unmute scan sound" : "Mute scan sound")
+                                .accessibilityIdentifier("scanSoundToggle")
                                 ProgressView().tint(Theme.primary)
                                 Text(processing ? "Creating your reading…" : "Preparing your photo…").font(Typography.label).accessibilityIdentifier("processingStatus")
                                 Text("This can take a minute. Keep the app open.").font(Typography.caption).foregroundStyle(Theme.textSecondary)
@@ -67,6 +78,10 @@ struct ScannerView: View {
         }
         .foregroundStyle(Theme.text).appBackground(gradient: true)
         .interactiveDismissDisabled(busy)
+        .task(id: busy && !soundMuted && scenePhase == .active) {
+            scanSound.setPlaying(busy && !soundMuted && scenePhase == .active)
+        }
+        .onDisappear { scanSound.setPlaying(false) }
         .onAppear {
             #if DEBUG
             if ProcessInfo.processInfo.environment["DEBUG_ROUTE"] == "processing" { busy = true; processing = true }

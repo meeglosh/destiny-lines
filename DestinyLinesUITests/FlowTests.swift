@@ -19,6 +19,22 @@ final class FlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["Close scanner"].isEnabled)
     }
 
+    func testScanSoundMutePersists() {
+        let app = launch("processing")
+        let toggle = app.buttons["scanSoundToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        if toggle.label == "Unmute scan sound" { toggle.tap() }
+        XCTAssertEqual(toggle.label, "Mute scan sound")
+        toggle.tap()
+        XCTAssertEqual(toggle.label, "Unmute scan sound")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.label, "Unmute scan sound")
+        toggle.tap()
+        XCTAssertEqual(toggle.label, "Mute scan sound")
+    }
+
     func testReadingVoiceChoicePersists() {
         let app = launch("profile")
         let settings = app.buttons["readingVoiceSettings"]
