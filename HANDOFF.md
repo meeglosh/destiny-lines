@@ -1,3 +1,11 @@
+# Release instruction
+
+Do not cut a new build or upload to TestFlight unless the user explicitly asks.
+This instruction was given September 24, 2026, after build 10 had already uploaded.
+Build 10 contains the em-dash cleanup and was PROCESSING with no upload errors or
+warnings at the last check. Do not continue release actions without a new request.
+Its upload ID is `16289735-e871-4051-9488-b2aba6297eba`.
+
 # September 24 — Celestial Palmistry rebuild (current release)
 
 Branch `codex/stitch-native-rebuild`. Native SwiftUI build **1.0 (9)** is uploaded to

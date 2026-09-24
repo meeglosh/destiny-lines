@@ -1,3 +1,11 @@
+# Current release rule
+
+Only cut a build or upload to TestFlight when the user explicitly requests it.
+Build 10 (em-dash cleanup, commit `b5aec14`) uploaded before this instruction arrived.
+Last verified state: PROCESSING, no errors or warnings. Release actions stopped.
+The matching punctuation changes are live in Worker version
+`6ba0a7eb-9bd9-456a-9188-de544d3547b5`. Reading decoding and backend checks passed.
+
 # Celestial Palmistry rebuild
 
 Branch: `codex/stitch-native-rebuild`.
