@@ -1,5 +1,7 @@
 export interface Env {
   PALMS: R2Bucket;
+  NARRATIONS?: R2Bucket;
+  NARRATION_ENABLED?: string;
 
   DATABASE_URL: string;
   JWT_SECRET: string;

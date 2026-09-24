@@ -15,10 +15,13 @@ import { listReadings } from "./routes/readings.ts";
 import { requestUpload } from "./routes/requestUpload.ts";
 import { verifySubscription } from "./routes/verifySubscription.ts";
 import { policy } from "./routes/policies.ts";
+import { narrate, narrationAudio } from "./routes/narration.ts";
 
 type Handler = (req: Request, env: Env) => Promise<Response>;
 
 const ROUTES: Record<string, { method: string; handler: Handler }> = {
+  "/narration":           { method: "POST", handler: (req, env) => narrate(req, env) },
+  "/narration/audio":     { method: "GET", handler: (req, env) => narrationAudio(req, env) },
   "/privacy":             { method: "GET", handler: policy },
   "/terms":               { method: "GET", handler: policy },
   "/auth/anonymous":      { method: "POST", handler: anonymous },

@@ -8,6 +8,27 @@ final class FlowTests: XCTestCase {
         app.launch()
         return app
     }
+    func testReadingVoiceChoicePersists() {
+        let app = launch("profile")
+        let settings = app.buttons["readingVoiceSettings"]
+        if !settings.isHittable { app.swipeUp() }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+        let cedar = app.buttons["Cedar"]
+        XCTAssertTrue(cedar.waitForExistence(timeout: 5))
+        cedar.tap()
+        XCTAssertTrue(cedar.isSelected)
+        app.buttons["Done"].tap()
+        app.terminate()
+        app.launch()
+        if !settings.isHittable { app.swipeUp() }
+        settings.tap()
+        XCTAssertTrue(cedar.waitForExistence(timeout: 5))
+        XCTAssertTrue(cedar.isSelected)
+        app.buttons["Marin"].tap()
+        app.buttons["Done"].tap()
+    }
+
     func testWelcomeReachesConsent() {
         let app = launch("intro")
         let begin = app.buttons["Begin Your Journey"]

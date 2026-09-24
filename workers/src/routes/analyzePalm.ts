@@ -263,9 +263,10 @@ export async function analyzePalm(req: Request, env: Env): Promise<Response> {
     delete reading.is_palm;
 
     // ---- Persist, then count the free reading ONLY on success (§6.5).
-    await sql`
+    const savedReadings = await sql`
       insert into readings (user_id, tier, content)
       values (${user.id}, ${tier}, ${JSON.stringify(reading)}::jsonb)
+      returning id
     `;
     if (!subscribed) {
       // Atomic: the retired Supabase version read the counter and wrote back
@@ -276,7 +277,7 @@ export async function analyzePalm(req: Request, env: Env): Promise<Response> {
       `;
     }
 
-    return json({ reading });
+    return json({ reading, readingId: savedReadings[0].id });
   } catch (error) {
     console.error("analyze-palm failed:", error instanceof Error ? error.message : "unknown");
     return json({ code: "server_error" }, 500);

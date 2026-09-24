@@ -174,13 +174,13 @@ actor APIClient {
     }
 
     /// Run analyze-palm. Maps the documented status codes onto typed errors.
-    func analyzePalm(objectKey: String) async throws -> ReadingContent {
+    func analyzePalm(objectKey: String) async throws -> Reading {
         struct Payload: Encodable { let objectKey: String }
-        struct Response: Decodable { let reading: ReadingContent }
+        struct Response: Decodable { let reading: ReadingContent; let readingId: UUID? }
         let response: Response = try await send(
             "/analyze-palm", method: "POST", body: Payload(objectKey: objectKey)
         )
-        return response.reading
+        return Reading(id: response.readingId ?? UUID(), createdAt: .now, tier: response.reading.tier, content: response.reading)
     }
 
     /// Record an on-device Gate 1 miss (§6.2a). Instrumentation only: it carries the
@@ -191,6 +191,57 @@ actor APIClient {
         let _: Response = try await send(
             "/gate1-rejected", method: "POST", body: Payload(confidence: confidence)
         )
+    }
+
+    struct NarrationManifest: Decodable {
+        let voice: String
+        let parts: Int
+        let cached: Bool
+    }
+
+    func narration(readingID: UUID, voice: NarrationVoice) async throws -> NarrationManifest {
+        struct Payload: Encodable { let readingId: UUID; let voice: String }
+        let body = try JSONEncoder().encode(Payload(readingId: readingID, voice: voice.rawValue))
+        let data = try await narrationRequest(path: "/narration", body: body)
+        let result = try JSONDecoder().decode(NarrationManifest.self, from: data)
+        guard (1...10).contains(result.parts), NarrationVoice(rawValue: result.voice) != nil else {
+            throw NarrationError.message("Narration couldn't load. Please try again.")
+        }
+        return result
+    }
+
+    func narrationAudio(readingID: UUID, part: Int) async throws -> Data {
+        try await narrationRequest(path: "/narration/audio", query: [
+            URLQueryItem(name: "readingId", value: readingID.uuidString),
+            URLQueryItem(name: "part", value: String(part))
+        ])
+    }
+
+    private func narrationRequest(path: String, query: [URLQueryItem] = [], body: Data? = nil, retry: Bool = true) async throws -> Data {
+        try await ensureSession()
+        var components = URLComponents(url: APIConfig.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        components.queryItems = query.isEmpty ? nil : query
+        var request = URLRequest(url: components.url!, timeoutInterval: 600)
+        request.httpMethod = body == nil ? "GET" : "POST"
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(accessToken ?? "")", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw PipelineError.serverError }
+        if (200..<300).contains(http.statusCode) { return data }
+        if http.statusCode == 401 && retry {
+            accessToken = nil
+            tokenExpiry = nil
+            return try await narrationRequest(path: path, query: query, body: body, retry: false)
+        }
+        switch http.statusCode {
+        case 402: throw NarrationError.premiumRequired
+        case 429: throw NarrationError.message("You've used your five new narrations this month. You can still replay saved audio.")
+        case 409: throw NarrationError.message("Your narration is being prepared. Try again shortly; it won't use another credit.")
+        case 404: throw NarrationError.message("This reading isn't available for narration. Refresh your journal and try again.")
+        case 503: throw NarrationError.message("Natural voice narration isn't available yet. Please try again later.")
+        default: throw NarrationError.message("Narration couldn't be created. Please try again. Failed narrations don't use a credit.")
+        }
     }
 
     // MARK: - Subscription mirroring
@@ -232,6 +283,7 @@ actor APIClient {
     func deleteAccount() async throws {
         struct Response: Decodable { let status: String }
         let _: Response = try await send("/delete-account", method: "POST", body: Empty())
+        VoicePreference.clear()
         IdentityStore.clear()
         accessToken = nil
         tokenExpiry = nil
@@ -361,4 +413,16 @@ enum PipelineError: Error, Equatable {
     case rateLimited
     case serverError
     case timeout
+}
+
+
+enum NarrationError: LocalizedError {
+    case premiumRequired
+    case message(String)
+    var errorDescription: String? {
+        switch self {
+        case .premiumRequired: return "Natural voice narration is included with Destiny Pass."
+        case .message(let message): return message
+        }
+    }
 }

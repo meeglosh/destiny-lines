@@ -1,3 +1,11 @@
+# Unreleased voice settings work
+
+Profile → Settings → Reading Voice now offers Marin/Cedar. The user approved five
+new premium narrations per month with free saved replays. Client and backend code
+are implemented and locally tested. Narration is disabled pending the Neon migration,
+private R2 binding, and real audio validation. No release build, deployment, or
+TestFlight upload was made for this work. See `Scripts/PREMIUM-NARRATION.md`.
+
 # Release instruction
 
 Do not cut a new build or upload to TestFlight unless the user explicitly asks.

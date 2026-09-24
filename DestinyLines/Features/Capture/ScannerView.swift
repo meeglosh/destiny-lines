@@ -120,8 +120,7 @@ struct ScannerView: View {
         case .analyzing(let key):
             processing = true
             do {
-                let content = try await APIClient.shared.analyzePalm(objectKey: key)
-                let reading = Reading(id: UUID(), createdAt: .now, tier: content.tier, content: content)
+                let reading = try await APIClient.shared.analyzePalm(objectKey: key)
                 readings.add(reading)
                 result = reading
             } catch PipelineError.paywallRequired {

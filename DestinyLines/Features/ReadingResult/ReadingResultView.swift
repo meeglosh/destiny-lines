@@ -1,28 +1,10 @@
 import AVFoundation
 import SwiftUI
 
-@Observable
-@MainActor
-final class ReadingVoice: NSObject, AVSpeechSynthesizerDelegate {
-    private let synthesizer = AVSpeechSynthesizer()
-    var isSpeaking = false
-    override init() { super.init(); synthesizer.delegate = self }
-    func speak(_ text: String) {
-        synthesizer.stopSpeaking(at: .immediate)
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
-        isSpeaking = true
-        synthesizer.speak(utterance)
-    }
-    func stop() { synthesizer.stopSpeaking(at: .immediate); isSpeaking = false }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in self.isSpeaking = false }
-    }
-}
-
 struct ReadingResultView: View {
     let reading: Reading
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var appState
     @State private var selected: PalmLine.Kind = .heart
     @State private var voice = ReadingVoice()
     private var content: ReadingContent { reading.content }
@@ -68,22 +50,27 @@ struct ReadingResultView: View {
                         }
                     }
                     Button {
-                        if voice.isSpeaking { voice.stop() }
-                        else { voice.speak(shareText) }
+                        if voice.isSpeaking || voice.isLoading { voice.stop() }
+                        else { voice.play(readingID: reading.id, voice: VoicePreference.selected) }
                     } label: {
                         GlassCard(padding: 16) {
                             HStack(spacing: 14) {
-                                Image(systemName: voice.isSpeaking ? "stop.fill" : "play.fill")
+                                Image(systemName: voice.isSpeaking || voice.isLoading ? "stop.fill" : "play.fill")
                                     .foregroundStyle(Theme.background).frame(width: 46, height: 46).background(Circle().fill(Theme.primary))
                                 VStack(alignment: .leading, spacing: 5) {
-                                    Text(voice.isSpeaking ? "Stop narration" : "Listen to your reading").font(Typography.label)
-                                    Text("Spoken on your device").font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                                    Text(voice.isLoading ? "Preparing your narration…" : voice.isSpeaking ? "Stop narration" : "Listen with Destiny Pass").font(Typography.label)
+                                    Text("AI voice · \(voice.voiceName ?? VoicePreference.selected.name)").font(Typography.caption).foregroundStyle(Theme.textSecondary)
                                 }
                                 Spacer()
                                 Image(systemName: "waveform").foregroundStyle(Theme.highlight)
                             }
                         }
                     }.buttonStyle(.plain)
+                    if let message = voice.errorMessage {
+                        Text(message).font(Typography.caption).foregroundStyle(Theme.error)
+                    }
+                    Text("Five new narrations per month with Destiny Pass. Saved replays use no credit. Choose your voice in Profile → Settings.")
+                        .font(Typography.caption).foregroundStyle(Theme.textSecondary)
                     Text("Major palm lines").font(Typography.titleSmall)
                     ForEach(content.lines.ordered, id: \.kind) { entry in
                         GlassCard {
@@ -118,6 +105,7 @@ struct ReadingResultView: View {
             }
         }.foregroundStyle(Theme.text).appBackground().navigationBarBackButtonHidden()
         .onDisappear { voice.stop() }
+        .onChange(of: voice.needsPremium) { _, needed in if needed { appState.showPaywall = true } }
     }
     private func timeline(_ title: String, _ text: String) -> some View {
         GlassCard {

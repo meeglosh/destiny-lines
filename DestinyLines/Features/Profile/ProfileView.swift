@@ -16,6 +16,8 @@ struct ProfileView: View {
     @State private var isWorking = false
     @State private var loadFailed = false
     @State private var confirmDelete = false
+    @State private var showVoiceSettings = false
+    @State private var selectedVoice = VoicePreference.selected
     @State private var errorMessage: String?
 
     var body: some View {
@@ -40,6 +42,9 @@ struct ProfileView: View {
                 }
 
                 section("Settings") {
+                    row(icon: "waveform", title: "Reading Voice", subtitle: "\(selectedVoice.name) · Destiny Pass") {
+                        showVoiceSettings = true
+                    }.accessibilityIdentifier("readingVoiceSettings")
                     row(icon: "lock.shield.fill", title: "Your Privacy", subtitle: "How we handle your photo") {
                         appState.navigate(.privacyExplainer)
                     }
@@ -90,6 +95,9 @@ struct ProfileView: View {
         }
         .appBackground()
         .task { await loadAccount() }
+        .sheet(isPresented: $showVoiceSettings, onDismiss: { selectedVoice = VoicePreference.selected }) {
+            VoiceSettingsView()
+        }
         .refreshable { await loadAccount() }
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}

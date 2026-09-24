@@ -31,7 +31,7 @@ struct PaywallView: View {
                             benefit("In-depth AI palm readings", "Explore with up to 150 readings per month.")
                             benefit("All four major palm lines", "Heart, head, life, and fate interpretations.")
                             benefit("Personal insights & timelines", "Reflect on themes and possibilities ahead.")
-                            benefit("Your journal, read aloud", "Revisit, listen to, and share your readings.")
+                            benefit("Natural AI narration", "Five new narrations each month. Choose Marin or Cedar, with free saved replays.")
                         }
                     }
                     if store.isSubscribed {
