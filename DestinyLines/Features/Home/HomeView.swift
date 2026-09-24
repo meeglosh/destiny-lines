@@ -1,313 +1,113 @@
-import PhotosUI
 import SwiftUI
 
-/// Home, ported from `app/(tabs)/(home)/index.tsx`: title, the readings meter in a glass
-/// card, then the capture card with Take Photo / Upload Photo.
-///
-/// The meter reads differently here because the plans differ. The original sold monthly
-/// reading quotas, so it always had a count to show. This app sells unlimited
-/// subscriptions (CLAUDE.md §7.6), so the meter counts down the free allowance and
-/// becomes an unlimited state once subscribed — the same component, telling the truth
-/// about a different product.
-///
-/// Gate 1 runs behind the capture buttons even though the original had no such gate. It
-/// is free, instant, and keeps non-hands off the network entirely (§6.2); a rejection
-/// surfaces here rather than costing a round trip.
 struct HomeView: View {
     @Environment(AppState.self) private var appState
-    @Environment(ReadingStore.self) private var readingStore
-
+    @Environment(ReadingStore.self) private var readings
     @State private var account: APIClient.Account?
-    @State private var submission = PalmSubmission()
-    @State private var pickerItem: PhotosPickerItem?
-    @State private var showCamera = false
-    @State private var rejection: RejectionReason?
-    @State private var errorMessage: String?
-
-    private var remaining: Int { account?.freeReadingsRemaining ?? 0 }
-    private var limit: Int { max(account?.freeReadingsLimit ?? 1, 1) }
-    private var subscribed: Bool { account?.subscribed ?? false }
-    private var isAnalyzing: Bool { submission.state != .idle }
-    private var isOutOfReadings: Bool { !subscribed && remaining == 0 }
+    @State private var accountError = false
+    @State private var selectedLine: PalmLine.Kind = .heart
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
-                header
-                meterCard
-                captureCard
-                Spacer(minLength: 100) // clears the floating tab bar
-            }
-            .padding(.horizontal, Theme.screenPadding)
-            .padding(.top, 20)
-        }
-        .appBackground(gradient: true)
-        .task { await loadAccount() }
-        .refreshable { await loadAccount() }
-        .sheet(isPresented: $showCamera) {
-            CameraPicker { image in
-                if let image { Task { await analyze(image) } }
-            }
-            .ignoresSafeArea()
-        }
-        .onChange(of: pickerItem) { _, item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self),
-                   let image = UIImage(data: data) {
-                    await analyze(image)
+            VStack(alignment: .leading, spacing: 24) {
+                CelestialHeader(subtitle: "Your daily oracle")
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
+                        .font(Typography.caption).tracking(1.3).foregroundStyle(Theme.highlight)
+                    Text("A little wonder.\nA new perspective.").font(Typography.title).foregroundStyle(Theme.text)
+                    Text("Discover the stories held in your hands.").font(Typography.secondary).foregroundStyle(Theme.textSecondary)
                 }
-                pickerItem = nil
-            }
-        }
-        .alert(
-            rejection?.message ?? "",
-            isPresented: Binding(get: { rejection != nil }, set: { if !$0 { rejection = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            if let rejection {
-                Text("\(rejection.guidance)\n\nYour free reading is still waiting — this didn't use it.")
-            }
-        }
-        .alert("Something went wrong", isPresented: Binding(
-            get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(errorMessage ?? "")
-        }
-    }
-
-    // MARK: - Header
-
-    private var header: some View {
-        VStack(spacing: 8) {
-            Text("Destiny Lines")
-                .font(Typography.title)
-                .foregroundStyle(Theme.text)
-            Text("Discover the secrets in your palm")
-                .font(Typography.secondary)
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    // MARK: - Readings meter
-
-    private var meterCard: some View {
-        GlassCard {
-            VStack(spacing: 16) {
-                HStack {
-                    Text(subscribed ? "Your Plan" : "Free Readings")
-                        .font(Typography.subtitle)
-                        .foregroundStyle(Theme.text)
-                    Spacer()
-                    Text(subscribed ? "Unlimited" : "\(remaining) / \(limit)")
-                        .font(Typography.label)
-                        .foregroundStyle(Theme.primary)
+                allowance
+                GlassCard {
+                    VStack(spacing: 16) {
+                        CelestialBadge(title: "AI PALM READING")
+                        Text("Your story, written\nin your palm").font(Typography.title).multilineTextAlignment(.center)
+                        PalmMap().frame(height: 230)
+                        PrimaryButton(title: "Scan Your Palm") { appState.showScanner = true }
+                        Text("Hold your palm flat · Natural light recommended")
+                            .font(Typography.caption).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                    }.frame(maxWidth: .infinity)
                 }
-
-                progressRing
-
-                if !subscribed {
-                    progressBar
-
-                    if remaining <= 2 && remaining > 0 {
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            appState.showPaywall = true
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .font(.system(size: 16))
-                                Text("Running low on readings! Tap to see plans.")
-                                    .font(Typography.secondary)
-                                Spacer()
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("The language of your lines").font(Typography.titleSmall)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach(PalmLine.Kind.allCases) { kind in
+                                Button { selectedLine = kind } label: {
+                                    Text(kind.rawValue.capitalized + " Line").font(Typography.caption)
+                                        .padding(.horizontal, 14).padding(.vertical, 12)
+                                        .background(Capsule().fill(selectedLine == kind ? Theme.secondary : Theme.card))
+                                }.buttonStyle(.plain).accessibilityAddTraits(selectedLine == kind ? .isSelected : [])
                             }
-                            .foregroundStyle(Theme.warning)
                         }
-                        .buttonStyle(.plain)
+                    }
+                    Text(lineDescription).font(Typography.secondary).foregroundStyle(Theme.textSecondary).lineSpacing(4)
+                }
+                HStack {
+                    Text("Recent revelations").font(Typography.titleSmall)
+                    Spacer()
+                    Button("View journal") { appState.tab = .history }.font(Typography.caption).foregroundStyle(Theme.highlight)
+                }
+                if let reading = readings.readings.first {
+                    Button { appState.navigate(.readingResult(reading)) } label: {
+                        GlassCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(reading.createdAt.formatted(date: .abbreviated, time: .omitted)).font(Typography.caption).foregroundStyle(Theme.highlight)
+                                Text(reading.content.summary).font(Typography.body).lineLimit(3)
+                                Label("Open reading", systemImage: "arrow.up.right").font(Typography.caption).foregroundStyle(Theme.primary)
+                            }
+                        }
+                    }.buttonStyle(.plain)
+                } else {
+                    Text("Your first reading begins a journal that is uniquely yours.")
+                        .font(Typography.secondary).foregroundStyle(Theme.textSecondary)
+                }
+                Text("A moment of reflection, for entertainment. Your future is yours to shape.")
+                    .font(Typography.subtitle).italic().multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+            }.padding(Theme.screenPadding)
+        }
+        .foregroundStyle(Theme.text).appBackground()
+        .task { await refresh() }.refreshable { await refresh() }
+    }
+    @ViewBuilder private var allowance: some View {
+        GlassCard(padding: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: "sparkles").foregroundStyle(Theme.primary)
+                VStack(alignment: .leading, spacing: 5) {
+                    if let account {
+                        Text(account.subscribed ? "Destiny Pass is active" : "\(account.freeReadingsRemaining) complimentary readings left").font(Typography.label)
+                        Text(account.subscribed ? "Explore your full reading" : "Go deeper with Destiny Pass").font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                    } else if accountError {
+                        Button("Reconnect to see your readings") { Task { await refresh() } }.font(Typography.label)
+                    } else {
+                        ProgressView("Loading your account").font(Typography.caption)
                     }
                 }
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private var progressRing: some View {
-        ZStack {
-            Circle()
-                .stroke(Theme.primary.opacity(0.15), lineWidth: 8)
-            Circle()
-                .trim(from: 0, to: subscribed ? 1 : CGFloat(remaining) / CGFloat(limit))
-                .stroke(meterColor, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.easeOut(duration: 0.5), value: remaining)
-
-            VStack(spacing: 0) {
-                if subscribed {
-                    Image(systemName: "infinity")
-                        .font(.system(size: 30, weight: .semibold))
-                        .foregroundStyle(Theme.primary)
-                } else {
-                    Text("\(remaining)")
-                        .font(Typography.meterValue)
-                        .foregroundStyle(Theme.text)
-                    Text("left")
-                        .font(Typography.caption)
-                        .foregroundStyle(Theme.textSecondary)
-                }
+                Spacer(minLength: 0)
+                Button { appState.showPaywall = true } label: {
+                    Image(systemName: "star.circle").font(.title2).frame(width: 44, height: 44)
+                }.accessibilityLabel("Destiny Pass")
             }
         }
-        .frame(width: 120, height: 120)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(subscribed
-                            ? "Unlimited readings"
-                            : "\(remaining) of \(limit) free readings left")
     }
-
-    /// Lime while comfortable, amber under half, red near empty — the original's
-    /// thresholds.
-    private var meterColor: Color {
-        let fraction = Double(remaining) / Double(limit)
-        if subscribed || fraction > 0.5 { return Theme.primary }
-        return fraction > 0.2 ? Theme.warning : Theme.error
-    }
-
-    private var progressBar: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.primary.opacity(0.15))
-                Capsule()
-                    .fill(meterColor)
-                    .frame(width: proxy.size.width * CGFloat(remaining) / CGFloat(limit))
-            }
-        }
-        .frame(height: 8)
-        .accessibilityHidden(true)
-    }
-
-    // MARK: - Capture
-
-    private var captureCard: some View {
-        GlassCard {
-            VStack(spacing: 16) {
-                Image(systemName: "hand.raised.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(Theme.primary)
-                    .accessibilityHidden(true)
-
-                Text("Ready for Your Reading?")
-                    .font(Typography.subtitle)
-                    .foregroundStyle(Theme.text)
-
-                Text("Capture a clear photo of your palm in good lighting for the most accurate reading.")
-                    .font(Typography.secondary)
-                    .lineSpacing(Typography.secondaryLineSpacing)
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if isAnalyzing {
-                    analyzingState
-                } else if isOutOfReadings {
-                    outOfReadings
-                } else {
-                    captureButtons
-                }
-            }
-            .frame(maxWidth: .infinity)
+    private var lineDescription: String {
+        switch selectedLine {
+        case .heart: return "The heart line is traditionally associated with connection, affection, and the way you relate to others."
+        case .head: return "The head line invites reflection on curiosity, imagination, and how you approach a decision."
+        case .life: return "The life line is a symbol of energy and experience. It does not predict lifespan or health."
+        case .fate: return "The fate line offers a symbolic lens on purpose, change, and the paths you choose."
         }
     }
-
-    private var analyzingState: some View {
-        VStack(spacing: 10) {
-            ProgressView()
-                .controlSize(.large)
-                .tint(Theme.primary)
-            Text(submission.state == .checking ? "Checking your photo..." : "Analyzing your palm...")
-                .font(Typography.body)
-                .foregroundStyle(Theme.primary)
-            Text("Reading the lines of your destiny")
-                .font(Typography.secondary)
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .padding(.top, 8)
-    }
-
-    private var captureButtons: some View {
-        VStack(spacing: 12) {
-            PrimaryButton(title: "Take Photo") {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                showCamera = true
-            }
-
-            PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
-                Text("Upload Photo")
-                    .font(Typography.button)
-                    .foregroundStyle(Theme.primary)
-                    .padding(.vertical, 16)
-                    .padding(.horizontal, 32)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.secondary)
-                    )
-            }
-        }
-        .padding(.top, 8)
-    }
-
-    private var outOfReadings: some View {
-        VStack(spacing: 10) {
-            Text("You've used all your free readings.")
-                .font(Typography.body)
-                .foregroundStyle(Theme.text)
-                .multilineTextAlignment(.center)
-            LinkButton(title: "Subscribe for More →") {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                appState.showPaywall = true
-            }
-        }
-        .padding(.top, 8)
-    }
-
-    // MARK: - Actions
-
-    private func loadAccount() async {
-        account = try? await APIClient.shared.account()
-    }
-
-    private func analyze(_ image: UIImage) async {
-        showCamera = false
-        guard let route = await submission.submit(image) else {
-            if case .failed(let message) = submission.state { errorMessage = message }
+    private func refresh() async {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["DEBUG_ROUTE"] != nil {
+            account = APIClient.Account(email: "preview@example.com", subscribed: false, subscriptionStatus: "none", freeReadingsUsed: 1, freeReadingsLimit: 3, freeReadingsRemaining: 2)
             return
         }
-
-        switch route {
-        case .rejection(let reason):
-            rejection = reason
-        case .analyzing(let objectKey):
-            await runReading(objectKey: objectKey)
-        }
-    }
-
-    private func runReading(objectKey: String) async {
-        do {
-            let content = try await APIClient.shared.analyzePalm(objectKey: objectKey)
-            let reading = Reading(id: UUID(), createdAt: .now, tier: content.tier, content: content)
-            readingStore.add(reading)
-            await loadAccount()
-            appState.navigate(.readingResult(reading))
-        } catch PipelineError.rejected(let reason) {
-            rejection = reason
-        } catch PipelineError.paywallRequired {
-            appState.showPaywall = true
-        } catch PipelineError.rateLimited {
-            errorMessage = "You've reached this month's reading limit. Try again next month."
-        } catch {
-            errorMessage = "Your reading could not be completed. Check your connection and try again."
-        }
+        #endif
+        do { account = try await APIClient.shared.account(); accountError = false }
+        catch { accountError = true }
+        if let latest = try? await APIClient.shared.fetchReadings() { readings.replaceAll(latest) }
     }
 }

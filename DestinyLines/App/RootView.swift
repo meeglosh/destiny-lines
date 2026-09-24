@@ -27,6 +27,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $appState.showPaywall) {
             PaywallView()
         }
+        .fullScreenCover(isPresented: $appState.showScanner) { ScannerView() }
         .task { await decideEntry() }
     }
 
@@ -53,6 +54,7 @@ struct RootView: View {
         appState.hasSeenIntro = false
         appState.hasAcceptedTerms = false
 
+        readingStore.removeAll()
         let sample = Reading(
             id: UUID(),
             createdAt: .now,
@@ -115,6 +117,9 @@ struct RootView: View {
         case "privacy":
             appState.phase = .tabs
             appState.navigate(.privacyExplainer)
+        case "scanner":
+            appState.phase = .tabs
+            appState.showScanner = true
         case "paywall":
             appState.phase = .tabs
             appState.showPaywall = true
@@ -137,7 +142,7 @@ private struct TabShell: View {
         @Bindable var appState = appState
 
         NavigationStack(path: $appState.path) {
-            ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
                 Group {
                     switch appState.tab {
                     case .home:    HomeView()
@@ -147,7 +152,7 @@ private struct TabShell: View {
                 }
 
                 FloatingTabBar(selection: $appState.tab)
-                    .padding(.bottom, 8)
+                    .padding(.vertical, 8)
             }
             .appBackground()
             .toolbar(.hidden, for: .navigationBar)

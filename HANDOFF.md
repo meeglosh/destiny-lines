@@ -1,3 +1,25 @@
+# September 24 — Celestial Palmistry rebuild (current work)
+
+Branch `codex/stitch-native-rebuild`. This replaces the Lovable UI described below.
+The new design package is `designs/stitch_ai_palm_reading_app.zip`.
+
+Native SwiftUI rebuild implemented; signed build 9 archive prepared. **Not uploaded to
+TestFlight yet.** Two explicit requests are pending in the task because automatic
+approval review rejected creating commercial subscription pricing and publishing new
+legal policy pages without the owner's confirmation. See `Scripts/TESTFLIGHT-REBUILD.md`
+for the exact outstanding actions, pricing, deployment state, and release steps.
+
+The new app uses the existing auth/Neon/R2/OpenAI pipeline, direct StoreKit 2, the supplied
+icon, Playfair Display and Plus Jakarta Sans. Old assets are retained but excluded from
+the build. Current screenshots are `screenshots/celestial/`.
+
+The live backend version is `385da6b6-e223-4e7a-be3a-9a7db6bbf21a`, containing Apple
+transaction certificate-chain/purpose verification, bundle/product checks, and account
+token binding. Both auth and malformed-purchase live smoke tests pass. Policy publication
+is excluded from that deployment; the source remains a draft in `workers/src/routes/policies.ts`.
+
+---
+
 # HANDOFF — Destiny Lines session state
 
 Last updated: 2026-09-23, after TestFlight build 8. Read alongside `CLAUDE.md` (the spec,

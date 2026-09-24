@@ -38,6 +38,7 @@ final class AppState {
     var tab: Tab = .home
     var path: [Route] = []
     var showPaywall = false
+    var showScanner = false
 
     // MARK: - First-run progress
     //
@@ -88,6 +89,7 @@ final class AppState {
     func signedOut() {
         path.removeAll()
         showPaywall = false
+        showScanner = false
         phase = .auth
     }
 }

@@ -8,17 +8,20 @@ import SwiftUI
 /// reach without leaving the app.
 struct ProfileView: View {
     @Environment(AppState.self) private var appState
+    @Environment(ReadingStore.self) private var readingStore
     @Environment(StoreManager.self) private var store
     @Environment(\.openURL) private var openURL
 
     @State private var account: APIClient.Account?
     @State private var isWorking = false
+    @State private var loadFailed = false
     @State private var confirmDelete = false
     @State private var errorMessage: String?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                CelestialHeader(subtitle: "Your account")
                 identity
 
                 section("Subscription") {
@@ -41,20 +44,24 @@ struct ProfileView: View {
                         appState.navigate(.privacyExplainer)
                     }
                     row(icon: "doc.text.fill", title: "Privacy Policy", subtitle: "The full policy") {
-                        openURL(URL(string: "https://destinylines.app/privacy")!)
+                        openURL(URL(string: "https://destiny-lines-api.dry-base-037d.workers.dev/privacy")!)
                     }
                     row(icon: "doc.plaintext.fill", title: "Terms of Service", subtitle: "What you agreed to") {
-                        openURL(URL(string: "https://destinylines.app/terms")!)
+                        openURL(URL(string: "https://destiny-lines-api.dry-base-037d.workers.dev/terms")!)
                     }
-                    row(icon: "questionmark.circle.fill", title: "Support", subtitle: "support@destinylines.app") {
-                        openURL(URL(string: "mailto:support@destinylines.app")!)
+                    row(icon: "questionmark.circle.fill", title: "Beta Feedback", subtitle: "Send feedback through TestFlight") {
+                        openURL(URL(string: "itms-beta://")!)
                     }
                 }
 
                 VStack(spacing: 12) {
                     OutlineButton(title: "Sign Out", isEnabled: !isWorking) {
-                        APIClient.shared.signOut()
-                        appState.signedOut()
+                        Task {
+                            await APIClient.shared.signOut()
+                            readingStore.removeAll()
+                            appState.signedOut()
+                            await store.refreshEntitlement()
+                        }
                     }
 
                     Button(role: .destructive) {
@@ -76,18 +83,22 @@ struct ProfileView: View {
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textSecondary)
 
-                Spacer(minLength: 100) // clears the floating tab bar
+                Spacer(minLength: 16) // clears the floating tab bar
             }
             .padding(.horizontal, Theme.screenPadding)
             .padding(.top, 20)
         }
         .appBackground()
-        .task { account = try? await APIClient.shared.account() }
+        .task { await loadAccount() }
+        .refreshable { await loadAccount() }
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
-            Button("Delete", role: .destructive) { Task { await deleteAccount() } }
+            Button("Delete", role: .destructive) {
+                confirmDelete = false
+                Task { await deleteAccount() }
+            }
         } message: {
-            Text("This permanently removes your account and every reading. It cannot be undone.")
+            Text("This permanently removes your account and every reading. It cannot be undone. Deleting your account does not cancel an Apple subscription; manage it in your Apple account settings.")
         }
         .alert("Something went wrong", isPresented: Binding(
             get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
@@ -115,8 +126,8 @@ struct ProfileView: View {
     }
 
     private var planLabel: String {
-        guard let account else { return "Loading…" }
-        if account.subscribed { return "Premium · unlimited readings" }
+        guard let account else { return loadFailed ? "Account unavailable. Pull to refresh." : "Loading…" }
+        if account.subscribed { return "Destiny Pass · 150 readings / month" }
         return "Free · \(account.freeReadingsRemaining) of \(account.freeReadingsLimit) readings left"
     }
 
@@ -165,10 +176,16 @@ struct ProfileView: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func loadAccount() async {
+        do { account = try await APIClient.shared.account(); loadFailed = false }
+        catch { loadFailed = true }
+    }
+
     private func restore() async {
         isWorking = true
         defer { isWorking = false }
         await store.restore()
+        errorMessage = store.restoreError
         account = try? await APIClient.shared.account()
     }
 
@@ -177,7 +194,9 @@ struct ProfileView: View {
         defer { isWorking = false }
         do {
             try await APIClient.shared.deleteAccount()
+            readingStore.removeAll()
             appState.signedOut()
+                            await store.refreshEntitlement()
         } catch {
             errorMessage = "Your account could not be deleted. Please try again."
         }

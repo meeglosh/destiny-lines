@@ -14,8 +14,12 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: DestinyLines
-    resources:
-      - path: DestinyLines/Resources
+        excludes:
+          - Resources/Assets.xcassets
+          - Resources/Audio
+          - Resources/Video
+          - Resources/Fonts
+          - Core/Audio
     info:
       path: DestinyLines/Info.plist
       properties:
@@ -29,21 +33,14 @@ targets:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts:
-          # Space Grotesk is the display face of the restored design (OFL, licence in
-          # Resources/Fonts/OFL-SpaceGrotesk.txt). Rye and Alegreya are kept for now so
-          # the carnival branch still builds; drop them once this direction is settled.
-          - SpaceGrotesk-Regular.otf
-          - SpaceGrotesk-Bold.otf
-          - Rye-Regular.ttf
-          - AlegreyaSans-Regular.ttf
-          - AlegreyaSans-Medium.ttf
-          - AlegreyaSans-Bold.ttf
+          - PlayfairDisplay.ttf
+          - PlusJakartaSans.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.destiny-lines.app
         PRODUCT_NAME: DestinyLines
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "8"
+        CURRENT_PROJECT_VERSION: "9"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         DEVELOPMENT_TEAM: XM2SC5YZ8C
@@ -78,6 +75,8 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: DestinyLinesTests
+        excludes:
+          - ArtAssetTests.swift
     dependencies:
       - target: DestinyLines
       - sdk: StoreKitTest.framework

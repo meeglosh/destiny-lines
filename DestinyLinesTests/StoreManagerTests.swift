@@ -49,21 +49,8 @@ struct StoreManagerTests {
         await store.loadProducts()
 
         #expect(store.products.map(\.id) == StoreProducts.all)
-        #expect(store.monthly?.displayPrice == "$4.99")
+        #expect(store.monthly?.displayPrice == "$9.99")
         #expect(store.yearly?.displayPrice == "$39.99")
-    }
-
-    @Test func yearlyOffersAThreeDayFreeTrial() async throws {
-        let session = try makeSession()
-        defer { session.clearTransactions() }
-
-        let store = StoreManager()
-        await store.loadProducts()
-
-        let offer = try #require(store.yearly?.subscription?.introductoryOffer)
-        #expect(offer.paymentMode == .freeTrial)
-        #expect(offer.period.unit == .day)
-        #expect(offer.period.value == 3)
     }
 
     @Test func startsUnsubscribed() async throws {

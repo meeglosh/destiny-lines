@@ -1,113 +1,65 @@
 import SwiftUI
 
-/// Reading history, ported from `app/(tabs)/history.tsx`: a title, then one glass card
-/// per reading showing its date and a summary excerpt, with an empty state before the
-/// first reading exists.
 struct HistoryView: View {
     @Environment(AppState.self) private var appState
-    @Environment(ReadingStore.self) private var readingStore
-
+    @Environment(ReadingStore.self) private var store
+    @State private var error: String?
+    @State private var search = ""
+    private var filtered: [Reading] {
+        search.isEmpty ? store.readings : store.readings.filter { $0.content.summary.localizedCaseInsensitiveContains(search) }
+    }
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                VStack(spacing: 8) {
-                    Text("Your Readings")
-                        .font(Typography.title)
-                        .foregroundStyle(Theme.text)
-                    Text("Every palm you've had read")
-                        .font(Typography.secondary)
-                        .foregroundStyle(Theme.textSecondary)
+            VStack(alignment: .leading, spacing: 24) {
+                CelestialHeader(subtitle: "Your personal journal")
+                Text("Your readings,\ncollected in the stars.").font(Typography.title)
+                Text("Return to a moment. Discover a new perspective.").font(Typography.secondary).foregroundStyle(Theme.textSecondary)
+                if let error {
+                    Text(error).font(Typography.caption).foregroundStyle(Theme.warning)
+                    Button("Try again") { Task { await refresh() } }.foregroundStyle(Theme.primary)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 4)
-
-                if readingStore.readings.isEmpty {
-                    emptyState
-                } else {
-                    ForEach(readingStore.readings) { reading in
-                        Button {
-                            appState.navigate(.readingResult(reading))
-                        } label: {
-                            row(reading)
-                        }
-                        .buttonStyle(.plain)
+                if store.readings.isEmpty {
+                    GlassCard {
+                        VStack(spacing: 20) {
+                            Image(systemName: "book.closed").font(.system(size: 48)).foregroundStyle(Theme.primary)
+                            Text("Your story starts here").font(Typography.titleSmall)
+                            Text("Your saved readings will appear here after your first palm scan.")
+                                .font(Typography.body).multilineTextAlignment(.center).foregroundStyle(Theme.textSecondary)
+                            PrimaryButton(title: "Start a Reading") { appState.showScanner = true }
+                        }.frame(maxWidth: .infinity).padding(.vertical, 16)
                     }
+                } else {
+                    HStack {
+                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.highlight)
+                        TextField("Search your readings", text: $search).font(Typography.body)
+                    }.padding(16).background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+                    Text("\(store.readings.count) SAVED REVELATIONS").font(Typography.caption).tracking(1.4).foregroundStyle(Theme.highlight)
+                    ForEach(filtered) { reading in
+                        Button { appState.navigate(.readingResult(reading)) } label: {
+                            GlassCard {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    HStack {
+                                        Image(systemName: "hand.raised").foregroundStyle(Theme.primary)
+                                        Text(reading.createdAt.formatted(date: .abbreviated, time: .shortened)).font(Typography.caption).foregroundStyle(Theme.highlight)
+                                        Spacer()
+                                        Image(systemName: "chevron.right").foregroundStyle(Theme.primary)
+                                    }
+                                    Text(reading.content.summary).font(Typography.subtitle).lineLimit(3).multilineTextAlignment(.leading)
+                                    Text(reading.tier == .premium ? "DESTINY PASS · IN-DEPTH" : "PALM READING · OVERVIEW").font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                                }
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                    if filtered.isEmpty { Text("No readings match your search.").font(Typography.body) }
                 }
-
-                Spacer(minLength: 100) // clears the floating tab bar
-            }
-            .padding(.horizontal, Theme.screenPadding)
-            .padding(.top, 20)
-        }
-        .appBackground()
-        .task { await refresh() }
-        .refreshable { await refresh() }
+            }.padding(20)
+        }.foregroundStyle(Theme.text).appBackground().task { await refresh() }.refreshable { await refresh() }
     }
-
-    private func row(_ reading: Reading) -> some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(reading.createdAt.formatted(date: .abbreviated, time: .shortened))
-                        .font(Typography.label)
-                        .foregroundStyle(Theme.primary)
-                    Spacer()
-                    Text(reading.tier == .premium ? "In-Depth" : "Overview")
-                        .font(Typography.caption)
-                        .foregroundStyle(Theme.background)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Theme.highlight))
-                }
-
-                Text(reading.content.summary)
-                    .font(Typography.body)
-                    .lineSpacing(Typography.bodyLineSpacing)
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(3)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var emptyState: some View {
-        GlassCard {
-            VStack(spacing: 14) {
-                Image(systemName: "clock.badge.questionmark")
-                    .font(.system(size: 52))
-                    .foregroundStyle(Theme.primary)
-                    .accessibilityHidden(true)
-                Text("No readings yet")
-                    .font(Typography.subtitle)
-                    .foregroundStyle(Theme.text)
-                Text("Your destiny awaits its first telling. Take a photo of your palm to begin.")
-                    .font(Typography.secondary)
-                    .lineSpacing(Typography.secondaryLineSpacing)
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                PrimaryButton(title: "Start a Reading") {
-                    appState.tab = .home
-                }
-                .padding(.top, 4)
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
     private func refresh() async {
-        // A DEBUG_ROUTE launch seeds a sample reading locally to exercise this screen.
-        // The server is the source of truth otherwise, so a successful fetch would
-        // replace that seed with the real (empty) list and leave nothing to look at —
-        // and a stale Keychain identity from earlier testing is enough to make the fetch
-        // succeed, since the simulator keeps the Keychain across installs.
         #if DEBUG
         if ProcessInfo.processInfo.environment["DEBUG_ROUTE"] != nil { return }
         #endif
-        if let server = try? await APIClient.shared.fetchReadings() {
-            readingStore.replaceAll(server)
-        }
+        do { store.replaceAll(try await APIClient.shared.fetchReadings()); error = nil }
+        catch { self.error = "We couldn't refresh your journal. Saved readings are still available." }
     }
 }

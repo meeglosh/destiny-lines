@@ -5,6 +5,8 @@ import SwiftUI
 /// action, and a link that toggles between the two modes.
 struct AuthView: View {
     @Environment(AppState.self) private var appState
+    @Environment(ReadingStore.self) private var readingStore
+    @Environment(StoreManager.self) private var store
 
     @State private var email = ""
     @State private var password = ""
@@ -18,7 +20,9 @@ struct AuthView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Spacer(minLength: 80)
+                CelestialHeader(subtitle: "Your story awaits")
+                    .padding(.bottom, 32)
+                Image("CelestialMark").resizable().scaledToFit().frame(width: 84, height: 84).padding(.bottom, 24)
 
                 Text(isSignUp ? "Create Account" : "Welcome Back")
                     .font(Typography.title)
@@ -58,6 +62,7 @@ struct AuthView: View {
                         errorMessage = nil
                     }
                     .frame(maxWidth: .infinity)
+                    .disabled(isBusy)
                 }
 
                 Spacer(minLength: 40)
@@ -82,9 +87,10 @@ struct AuthView: View {
 
             Group {
                 if secure {
-                    SecureField("", text: text, prompt: promptText(placeholder))
+                    SecureField("Password", text: text, prompt: promptText(placeholder))
+                        .textContentType(isSignUp ? .newPassword : .password)
                 } else {
-                    TextField("", text: text, prompt: promptText(placeholder))
+                    TextField("Email", text: text, prompt: promptText(placeholder))
                         .keyboardType(.emailAddress)
                         .textContentType(.emailAddress)
                         .textInputAutocapitalization(.never)
@@ -94,6 +100,7 @@ struct AuthView: View {
             .font(Typography.body)
             .foregroundStyle(Theme.text)
             .focused($focused, equals: field)
+            .accessibilityIdentifier(field == .email ? "authEmail" : "authPassword")
             .padding(16)
             .background(RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.card))
             .overlay(
@@ -109,6 +116,7 @@ struct AuthView: View {
     }
 
     private func submit() async {
+        email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !email.isEmpty, !password.isEmpty else {
             errorMessage = "Please enter email and password"
             return
@@ -123,7 +131,9 @@ struct AuthView: View {
             } else {
                 try await APIClient.shared.signIn(email: email, password: password)
             }
+            readingStore.removeAll()
             appState.enterApp()
+            await store.refreshEntitlement()
         } catch let error as APIError {
             errorMessage = error.userMessage
         } catch {

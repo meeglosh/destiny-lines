@@ -33,11 +33,12 @@ final class StoreManager {
     private(set) var products: [Product] = []
     private(set) var isSubscribed = false
     private(set) var isLoadingProducts = false
+    private(set) var restoreError: String?
 
     /// Called with the signed transaction JWS whenever entitlement changes, so it can be
     /// POSTed to the `verify-subscription` Edge Function. Set by the app layer once the
     /// API client exists; unset until then, which leaves the local entitlement intact.
-    var mirrorEntitlement: ((String) async -> Void)?
+    var mirrorEntitlement: ((String) async throws -> Void)?
 
     private var updatesTask: Task<Void, Never>?
 
@@ -78,12 +79,15 @@ final class StoreManager {
     // MARK: - Purchasing
 
     func purchase(_ product: Product) async throws -> PurchaseOutcome {
-        let result = try await product.purchase()
+        guard let userID = await APIClient.shared.userID, let token = UUID(uuidString: userID) else {
+            throw StoreError.failedVerification
+        }
+        let result = try await product.purchase(options: [.appAccountToken(token)])
 
         switch result {
         case .success(let verification):
             let transaction = try checkVerified(verification)
-            await mirror(verification)
+            try await mirror(verification)
             await transaction.finish()
             await refreshEntitlement()
             return .subscribed
@@ -102,8 +106,9 @@ final class StoreManager {
 
     /// Restore Purchases, required on the paywall (CLAUDE.md §7.8).
     func restore() async {
-        try? await AppStore.sync()
-        await refreshEntitlement()
+        restoreError = nil
+        do { try await AppStore.sync(); await refreshEntitlement() }
+        catch { restoreError = "Purchases could not be restored. Check your connection and try again." }
     }
 
     // MARK: - Entitlement
@@ -117,8 +122,9 @@ final class StoreManager {
             guard transaction.revocationDate == nil else { continue }
             if let expiry = transaction.expirationDate, expiry <= Date() { continue }
             if StoreProducts.all.contains(transaction.productID) {
-                entitled = true
-                await mirror(result)
+                guard let userID = await APIClient.shared.userID,
+                      transaction.appAccountToken?.uuidString.lowercased() == userID.lowercased() else { continue }
+                do { try await mirror(result); entitled = true } catch { continue }
             }
         }
 
@@ -129,7 +135,7 @@ final class StoreManager {
 
     private func handle(_ result: VerificationResult<Transaction>) async {
         guard let transaction = try? checkVerified(result) else { return }
-        await mirror(result)
+        guard (try? await mirror(result)) != nil else { return }
         await transaction.finish()
         await refreshEntitlement()
     }
@@ -145,11 +151,10 @@ final class StoreManager {
     }
 
     /// Push the signed transaction to the server so entitlement is enforceable there.
-    /// Failure here is deliberately silent: if the server cannot be reached but StoreKit
-    /// says the user is subscribed, we fail open toward the paying customer and reconcile
-    /// on a later refresh (CLAUDE.md §7.8).
-    private func mirror(_ result: VerificationResult<Transaction>) async {
-        guard let mirrorEntitlement else { return }
-        await mirrorEntitlement(result.jwsRepresentation)
+    /// A purchase is not finished until the server has acknowledged entitlement.
+    /// Unfinished verified transactions are retried by StoreKit on a later launch.
+    private func mirror(_ result: VerificationResult<Transaction>) async throws {
+        guard let mirrorEntitlement else { throw StoreError.failedVerification }
+        try await mirrorEntitlement(result.jwsRepresentation)
     }
 }

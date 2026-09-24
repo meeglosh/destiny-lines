@@ -28,8 +28,8 @@ struct PrivacyExplainerView: View {
                 .padding(.bottom, 4)
 
                 point(icon: "timer",
-                      title: "Your photo is deleted immediately",
-                      body: "Your palm photo exists on our servers only for the seconds it takes to prepare your reading. As soon as your reading is ready — or if anything goes wrong — the photo is deleted. We never keep it, and this app never saves it to your device.")
+                      title: "Your photo is removed after processing",
+                      body: "We delete your temporary palm photo after analysis completes, including handled errors. If an upload or request is interrupted, a temporary copy can remain until storage cleanup. The app does not save your palm photo to its own storage.")
 
                 point(icon: "eye.slash.fill",
                       title: "No location, no identity",

@@ -20,7 +20,7 @@ struct PrimaryButton: View {
             .padding(.vertical, 16)
             .padding(.horizontal, 32)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.primary))
+            .background(RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.goldGradient))
         }
         .buttonStyle(PressableButtonStyle())
         .disabled(!isEnabled || isBusy)

@@ -21,7 +21,7 @@ final class PurchaseFlowUITests: XCTestCase {
     /// StoreKit testing is broken (see StoreManagerTests), these tests skip rather
     /// than fail, and activate automatically wherever the toolchain works.
     private func requireProductsLoaded(_ app: XCUIApplication) throws -> XCUIElement {
-        let cta = app.buttons["Subscribe"]
+        let cta = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Subscribe ·")).firstMatch
         if !NSPredicate(format: "exists == true AND enabled == true").evaluate(with: cta) {
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: cta)
             if XCTWaiter.wait(for: [ready], timeout: 15) == .completed { return cta }
@@ -65,7 +65,7 @@ final class PurchaseFlowUITests: XCTestCase {
 
         // On success the paywall dismisses (StoreManager.isSubscribed flips) and the
         // Home art screen's New Reading hotspot is visible again.
-        let newReading = app.buttons["New Reading"]
+        let newReading = app.buttons["Scan palm"]
         XCTAssertTrue(
             newReading.waitForExistence(timeout: 30),
             "Paywall should dismiss after a successful purchase"

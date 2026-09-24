@@ -1,217 +1,114 @@
 import StoreKit
 import SwiftUI
 
-/// The paywall, styled from `app/paywall.tsx`: a crown header, selectable plan cards
-/// with a feature list, then the purchase action and restore link.
-///
-/// The original sold two RevenueCat tiers with monthly reading quotas. This sells the
-/// two StoreKit products CLAUDE.md §7.6 specifies — monthly and yearly, both unlimited —
-/// so the cards show the plan's term and saving rather than a reading count. Prices and
-/// terms come from StoreKit, never hardcoded, so what is shown is always what will be
-/// charged.
 struct PaywallView: View {
-    @Environment(AppState.self) private var appState
     @Environment(StoreManager.self) private var store
     @Environment(\.dismiss) private var dismiss
-
     @State private var selected: Product?
-    @State private var isPurchasing = false
-    @State private var errorMessage: String?
-
-    private let features = [
-        "Unlimited palm readings",
-        "Full in-depth analysis",
-        "Heart, Head, Life & Fate lines",
-        "Personalised timeline",
-        "Your complete reading history",
-    ]
+    @State private var busy = false
+    @State private var message: String?
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                header
-
-                GlassCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(features, id: \.self) { feature in
-                            HStack(spacing: 10) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 18))
-                                    .foregroundStyle(Theme.primary)
-                                Text(feature)
-                                    .font(Typography.body)
-                                    .foregroundStyle(Theme.text)
-                                Spacer()
-                            }
+        VStack(spacing: 0) {
+            HStack {
+                Text("Destiny Pass").font(Typography.subtitle)
+                Spacer()
+                Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }.accessibilityLabel("Close").disabled(busy)
+            }.padding(.horizontal, 20)
+            ScrollView {
+                VStack(spacing: 24) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 24).fill(Theme.subtleGradient)
+                        Image("CelestialMark").resizable().scaledToFit().padding(24)
+                            .shadow(color: Theme.primary.opacity(0.2), radius: 20)
+                    }.frame(height: 190)
+                    CelestialBadge(title: "DESTINY PASS")
+                    Text("Go deeper into\nyour own story.").font(Typography.title).multilineTextAlignment(.center)
+                    Text("More perspectives. Richer readings. A journal of discovery, always close at hand.")
+                        .font(Typography.body).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center).lineSpacing(4)
+                    GlassCard {
+                        VStack(alignment: .leading, spacing: 20) {
+                            benefit("In-depth AI palm readings", "Explore with up to 150 readings per month.")
+                            benefit("All four major palm lines", "Heart, head, life, and fate interpretations.")
+                            benefit("Personal insights & timelines", "Reflect on themes and possibilities ahead.")
+                            benefit("Your journal, read aloud", "Revisit, listen to, and share your readings.")
                         }
                     }
-                }
-
-                if store.isLoadingProducts {
-                    ProgressView().tint(Theme.primary).padding(.vertical, 20)
-                } else if store.products.isEmpty {
-                    Text("Plans are unavailable right now. Please try again later.")
-                        .font(Typography.secondary)
-                        .foregroundStyle(Theme.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.vertical, 12)
-                } else {
-                    ForEach(store.products, id: \.id) { product in
-                        planCard(product)
+                    if store.isSubscribed {
+                        Label("Your Destiny Pass is active", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.primary)
+                        Link("Manage Subscription", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                    } else if store.isLoadingProducts {
+                        ProgressView("Loading plans…").tint(Theme.primary)
+                    } else if store.products.isEmpty {
+                        VStack(spacing: 12) {
+                            Text("Plans are temporarily unavailable.").font(Typography.body)
+                            Button("Try again") { Task { await load() } }.foregroundStyle(Theme.primary)
+                        }
+                    } else {
+                        ForEach(store.products, id: \.id) { product in plan(product) }
                     }
-                }
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(Typography.secondary)
-                        .foregroundStyle(Theme.error)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                PrimaryButton(
-                    title: ctaTitle,
-                    isEnabled: selected != nil && !store.isSubscribed,
-                    isBusy: isPurchasing
-                ) {
-                    Task { await buy() }
-                }
-
-                LinkButton(title: "Restore Purchases") {
-                    Task { await store.restore() }
-                }
-
-                Text("Cancel anytime in your Apple account settings. For entertainment purposes only.")
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Spacer(minLength: 30)
+                    if let message { Text(message).font(Typography.secondary).foregroundStyle(Theme.highlight).multilineTextAlignment(.center) }
+                    if !store.isSubscribed {
+                        PrimaryButton(title: selected.map { "Subscribe · " + $0.displayPrice + term($0) } ?? "Choose a Plan", isEnabled: selected != nil, isBusy: busy) {
+                            Task { await purchase() }
+                        }
+                    }
+                    if let selected {
+                        Text("Renews automatically at \(selected.displayPrice)\(term(selected)) unless canceled at least 24 hours before renewal. Manage or cancel in your Apple account settings.")
+                            .font(Typography.caption).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                    }
+                    Button("Restore Purchases") { Task { await restore() } }.disabled(busy).font(Typography.label).foregroundStyle(Theme.primary)
+                    HStack {
+                        Link("Terms of Use", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                        Spacer()
+                        Link("Privacy Policy", destination: URL(string: "https://destiny-lines-api.dry-base-037d.workers.dev/privacy")!)
+                    }.font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                    Text("For entertainment and reflection only.").font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                }.padding(20)
             }
-            .padding(.horizontal, Theme.screenPadding)
-            .padding(.top, 8)
-        }
-        .appBackground(gradient: true)
-        .overlay(alignment: .topTrailing) {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+        }.foregroundStyle(Theme.text).appBackground().interactiveDismissDisabled(busy).task { await load() }
+    }
+    private func benefit(_ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.primary).font(.title3)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(Typography.label)
+                Text(detail).font(Typography.secondary).foregroundStyle(Theme.textSecondary)
             }
-            .accessibilityLabel("Close")
-            .padding(.trailing, 8)
-        }
-        .task {
-            await store.loadProducts()
-            selected = store.products.first
-        }
-        .onChange(of: store.isSubscribed) { _, subscribed in
-            if subscribed { dismiss() }
         }
     }
-
-    private var header: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "crown.fill")
-                .font(.system(size: 52))
-                .foregroundStyle(Theme.primary)
-                .accessibilityHidden(true)
-            Text("Unlock Every Reading")
-                .font(Typography.title)
-                .foregroundStyle(Theme.text)
-                .multilineTextAlignment(.center)
-            Text("Go deeper into the lines of your palm")
-                .font(Typography.secondary)
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 30)
-    }
-
-    private func planCard(_ product: Product) -> some View {
-        let isSelected = selected?.id == product.id
-        let isYearly = product.id == StoreProducts.yearly
-
-        return Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            selected = product
-        } label: {
+    private func term(_ product: Product) -> String { product.id == StoreProducts.yearly ? " / year" : " / month" }
+    private func plan(_ product: Product) -> some View {
+        Button { selected = product } label: {
             GlassCard {
-                HStack(spacing: 14) {
-                    Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                        .font(.system(size: 22))
-                        .foregroundStyle(isSelected ? Theme.primary : Theme.textSecondary)
-
+                HStack(spacing: 12) {
+                    Image(systemName: selected?.id == product.id ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.primary)
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            Text(product.displayName)
-                                .font(Typography.subtitle)
-                                .foregroundStyle(Theme.text)
-                            if isYearly {
-                                Text("SAVE 33%")
-                                    .font(Typography.caption)
-                                    .foregroundStyle(Theme.background)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(Theme.highlight))
-                            }
-                        }
-                        Text(product.displayPrice + (isYearly ? " / year" : " / month"))
-                            .font(Typography.body)
-                            .foregroundStyle(Theme.primary)
-                        if hasTrial(product) {
-                            Text("3-day free trial")
-                                .font(Typography.caption)
-                                .foregroundStyle(Theme.textSecondary)
-                        }
+                        Text(product.id == StoreProducts.yearly ? "Annual Pass" : "Monthly Pass").font(Typography.subtitle)
+                        Text("Full access · Auto-renewing").font(Typography.caption).foregroundStyle(Theme.textSecondary)
                     }
                     Spacer()
+                    Text(product.displayPrice + term(product)).font(Typography.label)
                 }
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.cardRadius)
-                    .strokeBorder(isSelected ? Theme.primary : .clear, lineWidth: 2)
-            )
-        }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            }.overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(selected?.id == product.id ? Theme.primary : .clear))
+        }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(selected?.id == product.id ? .isSelected : [])
     }
-
-    private func hasTrial(_ product: Product) -> Bool {
-        product.subscription?.introductoryOffer?.paymentMode == .freeTrial
-    }
-
-    /// Reflects what the button will actually do, rather than a fixed word.
-    private var ctaTitle: String {
-        guard let selected else { return "Choose a Plan" }
-        return hasTrial(selected) ? "Start Free Trial" : "Subscribe"
-    }
-
-    private func buy() async {
+    private func load() async { await store.loadProducts(); selected = store.yearly ?? store.monthly }
+    private func purchase() async {
         guard let selected else { return }
-        isPurchasing = true
-        errorMessage = nil
-        defer { isPurchasing = false }
-
+        busy = true; message = nil
+        defer { busy = false }
         do {
-            let outcome = try await store.purchase(selected)
-            switch outcome {
-            case .subscribed:
-                dismiss()
-            case .pending:
-                errorMessage = "Your purchase is awaiting approval."
-            case .cancelled:
-                break
+            switch try await store.purchase(selected) {
+            case .subscribed: message = "Your Destiny Pass is ready."; dismiss()
+            case .pending: message = "Your purchase is awaiting approval. Access will update automatically."
+            case .cancelled: break
             }
-        } catch {
-            errorMessage = "The purchase could not be completed. Please try again."
-        }
+        } catch { message = "We couldn't complete the purchase. Please try again." }
+    }
+    private func restore() async {
+        busy = true; defer { busy = false }
+        await store.restore()
+        message = store.restoreError ?? (store.isSubscribed ? "Your Destiny Pass has been restored." : "No active subscription was found for this Apple account and Destiny Lines account.")
     }
 }
