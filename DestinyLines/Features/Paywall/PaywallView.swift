@@ -7,6 +7,7 @@ struct PaywallView: View {
     @State private var selected: Product?
     @State private var busy = false
     @State private var message: String?
+    @State private var showDiagnostics = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,14 +38,16 @@ struct PaywallView: View {
                         ProgressView("Loading plans…").tint(Theme.primary)
                     } else if store.products.isEmpty {
                         VStack(spacing: 12) {
-                            Text("Plans are temporarily unavailable.").font(Typography.body)
+                            Text("Plans are unavailable").font(Typography.body)
+                            Text(store.productLoadMessage ?? "The App Store has not supplied subscription plans.")
+                                .font(Typography.secondary).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
                             Button("Try again") { Task { await load() } }.foregroundStyle(Theme.primary)
                         }
                     } else {
                         ForEach(store.products, id: \.id) { product in plan(product) }
                     }
                     if let message { Text(message).font(Typography.secondary).foregroundStyle(Theme.highlight).multilineTextAlignment(.center) }
-                    if !store.isSubscribed {
+                    if !store.isSubscribed && !store.products.isEmpty {
                         PrimaryButton(title: selected.map { "Subscribe · " + $0.displayPrice + term($0) } ?? "Choose a Plan", isEnabled: selected != nil, isBusy: busy) {
                             Task { await purchase() }
                         }
@@ -54,6 +57,9 @@ struct PaywallView: View {
                             .font(Typography.caption).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
                     }
                     Button("Restore Purchases") { Task { await restore() } }.disabled(busy).font(Typography.label).foregroundStyle(Theme.primary)
+                    Button("Purchase diagnostics") { showDiagnostics = true }
+                        .font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                        .accessibilityIdentifier("purchaseDiagnostics")
                     HStack {
                         Link("Terms of Use", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
                         Spacer()
@@ -63,6 +69,12 @@ struct PaywallView: View {
                 }.padding(20)
             }
         }.foregroundStyle(Theme.text).appBackground().interactiveDismissDisabled(busy).task { await load() }
+        .onChange(of: store.products.map(\.id)) { _, _ in
+            selected = store.products.first { $0.id == selected?.id } ?? store.yearly ?? store.monthly
+        }
+        .sheet(isPresented: $showDiagnostics) {
+            PurchaseDiagnosticsView().environment(store)
+        }
     }
     private func benefit(_ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 12) {

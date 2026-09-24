@@ -35,6 +35,43 @@ final class StoreManager {
     private(set) var isSubscribed = false
     private(set) var isLoadingProducts = false
     private(set) var restoreError: String?
+    private(set) var productLoadMessage: String?
+    private(set) var productLoadResult = "Not requested"
+    private(set) var productLoadDate: Date?
+    private(set) var storefrontCountry = "Unavailable"
+    private(set) var productErrorCodes = "None"
+    @ObservationIgnored private let productLoader: () async throws -> [Product]
+
+    var purchaseDiagnosticReport: String {
+        let bundle = Bundle.main
+        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return """
+        Destiny Lines purchase diagnostics
+        App: \(version) (\(build))
+        Bundle: \(bundle.bundleIdentifier ?? "unknown")
+        OS: \(ProcessInfo.processInfo.operatingSystemVersionString)
+        Storefront: \(storefrontCountry)
+        Payments allowed: \(AppStore.canMakePayments ? "yes" : "no")
+        Requested at: \(productLoadDate?.ISO8601Format() ?? "not yet")
+        Result: \(productLoadResult)
+        Requested IDs: \(StoreProducts.all.joined(separator: ", "))
+        Returned IDs: \(products.map(\.id).joined(separator: ", "))
+        Error codes: \(productErrorCodes)
+        """
+    }
+
+    /// Keep support reports free of arbitrary userInfo, receipts, URLs and account data.
+    static func errorCodes(_ error: Error) -> String {
+        var current: NSError? = error as NSError
+        var codes: [String] = []
+        var visited = Set<ObjectIdentifier>()
+        while let item = current, codes.count < 5, visited.insert(ObjectIdentifier(item)).inserted {
+            codes.append("\(item.domain) (\(item.code))")
+            current = item.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return codes.joined(separator: " -> ")
+    }
 
     /// Called with the signed transaction JWS whenever entitlement changes, so it can be
     /// POSTed to the `verify-subscription` Edge Function. Set by the app layer once the
@@ -48,7 +85,10 @@ final class StoreManager {
     var monthly: Product? { products.first { $0.id == StoreProducts.monthly } }
     var yearly: Product? { products.first { $0.id == StoreProducts.yearly } }
 
-    init() {
+    init(productLoader: @escaping () async throws -> [Product] = {
+        try await Product.products(for: StoreProducts.all)
+    }) {
+        self.productLoader = productLoader
         // Must run for the app's lifetime to catch renewals, refunds, Ask-to-Buy approvals,
         // and purchases made on another device (CLAUDE.md §7.8).
         updatesTask = Task { [weak self] in
@@ -65,21 +105,38 @@ final class StoreManager {
     // MARK: - Products
 
     func loadProducts() async {
+        guard !isLoadingProducts else { return }
         isLoadingProducts = true
+        productLoadDate = .now
+        productLoadResult = "Request in progress"
+        productLoadMessage = nil
+        productErrorCodes = "None"
+        storefrontCountry = "Checking"
+        Task { [weak self] in
+            let storefront = await Storefront.current
+            self?.storefrontCountry = storefront?.countryCode ?? "Unavailable"
+        }
         defer { isLoadingProducts = false }
 
         do {
-            let loaded = try await Product.products(for: StoreProducts.all)
+            let loaded = try await productLoader()
             // Preserve the order declared in StoreProducts rather than StoreKit's ordering.
             products = StoreProducts.all.compactMap { id in
                 loaded.first { $0.id == id }
             }
             let missing = StoreProducts.all.filter { id in !loaded.contains { $0.id == id } }
+            productLoadResult = "Apple returned \(products.count) of \(StoreProducts.all.count) plans"
+            if products.isEmpty {
+                productLoadMessage = "The App Store returned no subscription plans. No purchase was attempted."
+            }
             if !missing.isEmpty {
                 logger.error("App Store returned no product for: \(missing.joined(separator: ","), privacy: .public)")
             }
         } catch {
             let failure = error as NSError
+            productErrorCodes = Self.errorCodes(error)
+            productLoadResult = "Product request failed"
+            productLoadMessage = "We couldn't load plans from the App Store. Check your connection and try again."
             logger.error("Product loading failed: \(failure.domain, privacy: .public) code \(failure.code)")
             products = []
         }

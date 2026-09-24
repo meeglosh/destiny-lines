@@ -136,6 +136,24 @@ final class FlowTests: XCTestCase {
         app.buttons["Close"].tap()
         XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 5))
     }
+    func testPurchaseDiagnosticsAreAccessibleWithoutDeviceLogs() {
+        let app = launch("paywall")
+        let diagnostics = app.buttons["purchaseDiagnostics"]
+        for _ in 0..<5 where !diagnostics.isHittable { app.swipeUp() }
+        XCTAssertTrue(diagnostics.waitForExistence(timeout: 5))
+        diagnostics.tap()
+        let report = app.staticTexts["purchaseDiagnosticReport"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        XCTAssertTrue(report.label.contains("Requested IDs:"))
+        XCTAssertTrue(report.label.contains("Storefront:"))
+        let copy = app.buttons["copyPurchaseDiagnostics"]
+        if !copy.isHittable { app.swipeUp() }
+        copy.tap()
+        XCTAssertEqual(copy.label, "Copied")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Close"].exists)
+    }
+
     func testPrivacyExplainsProcessing() {
         let app = launch("profile")
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Your Privacy")).firstMatch.tap()

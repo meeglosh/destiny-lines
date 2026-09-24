@@ -1,5 +1,33 @@
 # In-app purchase diagnosis, September 24, 2026
 
+## Build 12 device evidence and next step
+
+The installed app was verified as 1.0 (12). During the owner's paywall retry,
+iPhone Console logs showed StoreKit requesting both expected product IDs from
+`https://amp-api.sandbox.apple.com/v1/catalog/ca/in-app-purchasables`
+with `en-CA`. The app then logged that both products were absent. Both subscriptions
+are USA-only, so the actual TestFlight storefront does not match their availability.
+The owner's normal App Store account region is not sufficient evidence of the
+TestFlight sandbox storefront.
+
+The owner explicitly chose to keep US-only sales and switch sandbox testing to US.
+No Canadian availability or prices were applied. App Store Connect has no sandbox
+testers yet; its New Tester form is prepared with United States selected. Account
+credential creation and phone sign-in are pending owner action.
+
+Apple's TestFlight instructions require signing out of Media & Purchases, then
+signing into the team-created Sandbox Apple Account under Settings > Developer.
+Do not sign out of iCloud. Verify the next request uses the US catalog and returns
+both plans, then verify a sandbox purchase; neither is confirmed yet.
+Reference: https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight/
+
+Unreleased support improvements add a copyable purchase diagnostics sheet with
+app/build, storefront, requested/returned IDs, and sanitized error domain/code chains.
+Empty catalog responses are distinguished from thrown requests. Two focused unit
+tests and two paywall UI tests passed. No new build or upload was made for these changes.
+
+## Earlier configuration checks
+
 User reports build 11 shows “Plans are temporarily unavailable” on a US App Store account.
 This is product loading, before purchase or server receipt verification.
 

@@ -1,3 +1,17 @@
+# September 24: Purchase storefront mismatch, unreleased diagnostics
+
+Device Console captured build 12 requesting Apple's Canadian TestFlight sandbox
+catalog (`catalog/ca`, `en-CA`), while both subscriptions are USA-only. Owner chose
+US-only sales and a US sandbox account, not Canadian expansion. No sandbox testers
+exist yet; the New Tester form is open with United States selected, awaiting owner
+credential creation and phone sign-in. Product loading and purchase success remain
+unverified. See `Scripts/IAP-DIAGNOSIS.md` for evidence and next steps.
+
+Unreleased code adds copyable in-app purchase diagnostics, clear empty-catalog versus
+request-failure messaging, and removes the unusable purchase button when no plans
+are returned. Two unit tests and two paywall UI tests passed. Do not upload a new
+TestFlight build without a new explicit release request.
+
 # September 24: Build 12 uploaded
 
 User explicitly requested this release. Version **1.0 (12)** archived and uploaded
