@@ -1,5 +1,6 @@
 import Foundation
 import StoreKit
+import OSLog
 
 /// Result of attempting a purchase, in terms the paywall cares about.
 enum PurchaseOutcome: Equatable {
@@ -40,6 +41,8 @@ final class StoreManager {
     /// API client exists; unset until then, which leaves the local entitlement intact.
     var mirrorEntitlement: ((String) async throws -> Void)?
 
+    private let logger = Logger(subsystem: "com.destiny-lines.app", category: "StoreKit")
+
     private var updatesTask: Task<Void, Never>?
 
     var monthly: Product? { products.first { $0.id == StoreProducts.monthly } }
@@ -71,7 +74,13 @@ final class StoreManager {
             products = StoreProducts.all.compactMap { id in
                 loaded.first { $0.id == id }
             }
+            let missing = StoreProducts.all.filter { id in !loaded.contains { $0.id == id } }
+            if !missing.isEmpty {
+                logger.error("App Store returned no product for: \(missing.joined(separator: ","), privacy: .public)")
+            }
         } catch {
+            let failure = error as NSError
+            logger.error("Product loading failed: \(failure.domain, privacy: .public) code \(failure.code)")
             products = []
         }
     }

@@ -98,6 +98,9 @@ final class FlowTests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.staticTexts["Overall Reading"].waitForExistence(timeout: 5))
         app.swipeUp()
+        let life = app.segmentedControls.buttons["Life"]
+        XCTAssertTrue(life.waitForExistence(timeout: 5))
+        XCTAssertTrue(life.isSelected, "Readings should open on the first segment, Life.")
         let head = app.segmentedControls.buttons["Head"]
         XCTAssertTrue(head.waitForExistence(timeout: 5))
         head.tap()

@@ -1,3 +1,12 @@
+# Unreleased Life Line default and purchase diagnosis
+
+Reading results now open on Life (the first segment); focused UI test passed.
+StoreKit product loading now logs missing IDs versus thrown errors; paywall test passed.
+User's build 11 still cannot load plans on a US account. Bundle, capability, prices,
+localizations, screenshots, availability, paid agreement, banking and tax were checked.
+No confirmed root cause or purchase fix yet. Existing subscription metadata was re-saved
+without changing values. See `Scripts/IAP-DIAGNOSIS.md`. No new release requested/cut.
+
 # Build 11 release requested and uploaded
 
 The user explicitly requested a new TestFlight build on September 24, 2026.

@@ -5,7 +5,7 @@ struct ReadingResultView: View {
     let reading: Reading
     @Environment(\.dismiss) private var dismiss
     @Environment(AppState.self) private var appState
-    @State private var selected: PalmLine.Kind = .heart
+    @State private var selected: PalmLine.Kind = .life
     @State private var voice = ReadingVoice()
     private var content: ReadingContent { reading.content }
     private var currentLine: PalmLine { content.lines.ordered.first { $0.kind == selected }!.line }
