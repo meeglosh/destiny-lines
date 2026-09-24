@@ -1,3 +1,14 @@
+# September 24: Build 12 uploaded
+
+User explicitly requested this release. Version **1.0 (12)** archived and uploaded
+successfully. Archive: `build/DestinyLines-b12.xcarchive`.
+Upload ID: `7f295c01-3324-40ce-b644-adf82f7296c3`.
+Includes original halo scan soundtrack and persistent mute control (`9c8e166`),
+Life Line default and StoreKit diagnostics (`8a4fc91`). Five focused tests passed.
+The extracted soundtrack is present in the signed archive. In-app purchase product
+availability remains unresolved; premium narration backend remains disabled.
+Future releases still require an explicit request.
+
 # September 24: Build 11 release
 
 The user explicitly requested a new TestFlight build after approving the artwork refresh.

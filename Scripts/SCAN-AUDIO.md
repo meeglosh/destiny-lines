@@ -21,4 +21,4 @@ button backed by `scanSoundMuted` in UserDefaults. The preference defaults to so
 on. Reading narration remains a separate feature.
 
 The old video and unrelated legacy audio stay excluded from the app. The extracted
-M4A is the only additional bundled audio resource. No release build was cut.
+M4A is the only additional bundled audio resource. Included in TestFlight build 12 at the user’s explicit request.
