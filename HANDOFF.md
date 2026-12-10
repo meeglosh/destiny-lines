@@ -1,3 +1,21 @@
+# December 9: Redesigns abandoned, build 14 restores the pre-redesign app
+
+The owner tried two Nano Banana 3 (Gemini) redesigns, Ink & Almanac and Tarot Arcana,
+and rejected both. Both branches and all their assets (comps, generation scripts,
+screenshots) are deleted. Ink & Almanac had briefly shipped as TestFlight 1.0 (13).
+
+1.0 (14) was uploaded on December 9, 2026 at the owner's explicit request, from
+`codex/stitch-native-rebuild`, so the newest TestFlight build is the pre-redesign app again.
+It is build 12's code plus one fix: `.gitignore`'s `calibration/` rule is anchored to
+`/calibration/`, and `DestinyLines/Core/Calibration/GateThresholds.swift` is committed.
+Without that fix a fresh checkout doesn't build. `main` still lacks it.
+Archive: `build/DestinyLines-b14.xcarchive`. `build/ExportOptions.plist` was recreated:
+app-store-connect, destination upload, team XM2SC5YZ8C, automatic signing.
+Apple processing not yet checked. No further builds without a new explicit request.
+
+Current simulators: iPhone 17 `63229318-CFB0-4586-88EC-EE83125297ED`,
+iPhone 17e `608F62C9-0844-4CF8-9C5A-657C4DCF5C48`.
+
 # September 24: Purchase storefront mismatch, unreleased diagnostics
 
 Device Console captured build 12 requesting Apple's Canadian TestFlight sandbox
