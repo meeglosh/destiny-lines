@@ -1,8 +1,8 @@
-# December 13: Unslop pass (branch `feature/unslop`, not released)
+# December 13: Unslop pass (branch `feature/unslop`, TestFlight build 15)
 
 At the owner's request, ran heydamir/unslop (the most-starred unslop skill on GitHub, ~29.5k
 stars) as a full pass over every screen, keeping the existing art and fonts. Branched from
-`codex/stitch-native-rebuild` (build 14). Not merged, not pushed, no TestFlight build.
+`codex/stitch-native-rebuild` (build 14). Not merged, not pushed.
 
 Direction: a palm reader's table at night. Warm near-black neutral ramp (no purple), a single
 brass accent (`0xE9C46A`), Playfair Display at regular weight for headlines only, Plus Jakarta
@@ -25,9 +25,17 @@ first run was deleted. Two older `native-rebuild-*@example.com` accounts from
 
 Before/after screenshots: `screenshots/unslop/` (`before-after.png`).
 
-Readings were failing in production on December 11 (OpenAI `credit_balance_exhausted`). The
-owner moved the Worker to a new GAPCO-org key; a reading still failed afterwards and the
-cause is not yet known. Next step: watch `npx wrangler tail` while the owner tries a reading.
+Readings were failing in production from December 11. The first cause was OpenAI
+`credit_balance_exhausted` on the old key's organization. Then the Worker's `OPENAI_API_KEY`
+held the text of the `wrangler secret put` command, not a key, because it had been piped
+from a clipboard holding that command. The owner stored the new GAPCO-org key from their own
+Terminal on December 13 at 15:26 UTC and confirmed readings work. Note: `!` shell commands in
+Claude Code cannot answer an interactive prompt, so run `wrangler secret put` in Terminal.
+
+**Build 15 uploaded December 13, 2026** at the owner's explicit request, from `feature/unslop`
+(the unslop pass). Archive `build/DestinyLines-b15.xcarchive`, verified 1.0 (15),
+`com.destiny-lines.app`. Apple processing not yet checked. No further builds without a new
+explicit request.
 
 # December 9: Redesigns abandoned, build 14 restores the pre-redesign app
 
