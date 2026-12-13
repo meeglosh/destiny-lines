@@ -1,8 +1,33 @@
+# Pick up here (December 13, 2026, before a reboot)
+
+- **Working branch: `feature/unslop`**, pushed to `origin`. It contains everything on
+  `codex/stitch-native-rebuild` (builds 12 and 14) plus the unslop pass and build 15.
+  `codex/stitch-native-rebuild` itself is local only. Nothing is merged into `main`, and
+  `main` still lacks the GateThresholds build fix.
+- **Live: TestFlight 1.0 (15)**, the unslop look, uploaded December 13. Apple processing
+  was not checked after upload. Next number is 16, and no build without an explicit request.
+- **Readings work in production** with the new GAPCO-org OpenAI key (fixed December 13; see
+  the next entry for the two causes).
+- **Release setup:** `build/` is gitignored, so `build/ExportOptions.plist` is not in the repo.
+  Recreate it if missing: method `app-store-connect`, destination `upload`, teamID
+  `XM2SC5YZ8C`, signingStyle `automatic`. API-key flags are in the TestFlight memory note.
+- **Simulators:** iPhone 17 `63229318-CFB0-4586-88EC-EE83125297ED`, iPhone 17e
+  `608F62C9-0844-4CF8-9C5A-657C4DCF5C48`. Screens: `SIMCTL_CHILD_DEBUG_ROUTE=<route>`, plus
+  `SIMCTL_CHILD_DEBUG_SCROLL_ANCHOR=bottom|center` for long screens.
+- **Known test failures** (also on the base commit): camera picker dismissal and the StoreKit
+  purchase sheet. Everything else passes.
+- **Never commit:** the untracked `DestinyLines/Resources/Assets.xcassets/CelestialMark.imageset/`
+  and `designs/stitch/`.
+- **Gemini:** the Nano Banana key is still in `~/.config/gemini/.env` with billing on; the
+  redesign scripts that used it were deleted.
+- **Open items for the owner:** two old test accounts (`native-rebuild-*@example.com`,
+  2026-09-24) remain in Neon; the old, empty OpenAI key in the other organization can be revoked.
+
 # December 13: Unslop pass (branch `feature/unslop`, TestFlight build 15)
 
 At the owner's request, ran heydamir/unslop (the most-starred unslop skill on GitHub, ~29.5k
 stars) as a full pass over every screen, keeping the existing art and fonts. Branched from
-`codex/stitch-native-rebuild` (build 14). Not merged, not pushed.
+`codex/stitch-native-rebuild` (build 14). Pushed to origin; not merged.
 
 Direction: a palm reader's table at night. Warm near-black neutral ramp (no purple), a single
 brass accent (`0xE9C46A`), Playfair Display at regular weight for headlines only, Plus Jakarta
