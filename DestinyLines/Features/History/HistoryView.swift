@@ -11,48 +11,64 @@ struct HistoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                CelestialHeader(subtitle: "Your personal journal")
-                Text("Your readings,\ncollected in the stars.").font(Typography.title)
-                Text("Return to a moment. Discover a new perspective.").font(Typography.secondary).foregroundStyle(Theme.textSecondary)
+                PageHeader(title: "Journal",
+                           detail: store.readings.isEmpty ? nil : "\(store.readings.count) saved \(store.readings.count == 1 ? "reading" : "readings")")
                 if let error {
-                    Text(error).font(Typography.caption).foregroundStyle(Theme.warning)
-                    Button("Try again") { Task { await refresh() } }.foregroundStyle(Theme.primary)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(error).font(Typography.secondary).foregroundStyle(Theme.warning)
+                        Button("Try again") { Task { await refresh() } }
+                            .font(Typography.label).foregroundStyle(Theme.primary)
+                    }
                 }
                 if store.readings.isEmpty {
-                    GlassCard {
-                        VStack(spacing: 20) {
-                            Image("CelestialJournal").resizable().scaledToFit().frame(height: 160).accessibilityHidden(true)
-                            Text("Your story starts here").font(Typography.titleSmall)
-                            Text("Your saved readings will appear here after your first palm scan.")
-                                .font(Typography.body).multilineTextAlignment(.center).foregroundStyle(Theme.textSecondary)
-                            PrimaryButton(title: "Start a Reading") { appState.showScanner = true }
-                        }.frame(maxWidth: .infinity).padding(.vertical, 16)
+                    AppCard(padding: 24) {
+                        VStack(spacing: 16) {
+                            Image("CelestialJournal").resizable().scaledToFit().frame(height: 144).accessibilityHidden(true)
+                            VStack(spacing: 8) {
+                                Text("Your story starts here").font(Typography.titleSmall)
+                                Text("Your saved readings will appear here after your first palm scan.")
+                                    .font(Typography.secondary).foregroundStyle(Theme.textSecondary)
+                                    .multilineTextAlignment(.center).lineSpacing(Typography.secondaryLineSpacing)
+                            }
+                            PrimaryButton(title: "Start a reading") { appState.showScanner = true }
+                                .padding(.top, 8)
+                        }.frame(maxWidth: .infinity)
                     }
                 } else {
-                    HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.highlight)
-                        TextField("Search your readings", text: $search).font(Typography.body)
-                    }.padding(16).background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
-                    Text("\(store.readings.count) SAVED REVELATIONS").font(Typography.caption).tracking(1.4).foregroundStyle(Theme.highlight)
-                    ForEach(filtered) { reading in
-                        Button { appState.navigate(.readingResult(reading)) } label: {
-                            GlassCard {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    HStack {
-                                        Image(systemName: "hand.raised").foregroundStyle(Theme.primary)
-                                        Text(reading.createdAt.formatted(date: .abbreviated, time: .shortened)).font(Typography.caption).foregroundStyle(Theme.highlight)
-                                        Spacer()
-                                        Image(systemName: "chevron.right").foregroundStyle(Theme.primary)
-                                    }
-                                    Text(reading.content.summary).font(Typography.subtitle).lineLimit(3).multilineTextAlignment(.leading)
-                                    Text(reading.tier == .premium ? "DESTINY PASS · IN-DEPTH" : "PALM READING · OVERVIEW").font(Typography.caption).foregroundStyle(Theme.textSecondary)
-                                }
-                            }
-                        }.buttonStyle(.plain)
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundStyle(Theme.textMuted)
+                        TextField("Search", text: $search, prompt: Text("Search").foregroundStyle(Theme.textMuted))
+                            .font(Typography.body)
                     }
-                    if filtered.isEmpty { Text("No readings match your search.").font(Typography.body) }
+                    .padding(.horizontal, 16).frame(minHeight: 48)
+                    .background(RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.card))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.buttonRadius).strokeBorder(Theme.hairline, lineWidth: 1))
+                    VStack(spacing: 12) {
+                        ForEach(filtered) { reading in
+                            Button { appState.navigate(.readingResult(reading)) } label: {
+                                AppCard {
+                                    HStack(alignment: .top, spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text(reading.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                                .font(Typography.caption).foregroundStyle(Theme.textMuted)
+                                            Text(reading.content.summary).font(Typography.body).lineLimit(3)
+                                                .multilineTextAlignment(.leading)
+                                            Text(reading.tier == .premium ? "In-depth reading" : "Overview reading")
+                                                .font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                                        }
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .medium))
+                                            .foregroundStyle(Theme.textMuted).padding(.top, 2)
+                                    }
+                                }
+                            }.buttonStyle(PressableButtonStyle())
+                        }
+                    }
+                    if filtered.isEmpty {
+                        Text("No readings match \u{201C}\(search)\u{201D}").font(Typography.secondary).foregroundStyle(Theme.textSecondary)
+                    }
                 }
-            }.padding(20)
+            }.padding(Theme.screenPadding)
         }.foregroundStyle(Theme.text).appBackground().task { await refresh() }.refreshable { await refresh() }
     }
     private func refresh() async {

@@ -19,26 +19,17 @@ struct AuthView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                CelestialHeader(subtitle: "Your story awaits")
+            VStack(alignment: .leading, spacing: 0) {
+                Wordmark()
+                    .padding(.bottom, 48)
+
+                PageHeader(title: isSignUp ? "Create an account" : "Sign in",
+                           detail: isSignUp
+                           ? "Your readings are saved to your account so you can come back to them."
+                           : "Sign in to see your saved readings and your Destiny Pass.")
                     .padding(.bottom, 32)
-                Image("CelestialMark").resizable().scaledToFit().frame(width: 84, height: 84).padding(.bottom, 24)
 
-                Text(isSignUp ? "Create Account" : "Welcome Back")
-                    .font(Typography.title)
-                    .foregroundStyle(Theme.text)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, 8)
-
-                Text(isSignUp
-                     ? "Sign up to start your palm reading journey"
-                     : "Sign in to continue your journey")
-                    .font(Typography.secondary)
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, 40)
-
-                VStack(spacing: 20) {
+                VStack(alignment: .leading, spacing: 20) {
                     field(label: "Email", placeholder: "your@email.com", text: $email, field: .email)
                     field(label: "Password", placeholder: "••••••••", text: $password, field: .password, secure: true)
 
@@ -46,18 +37,17 @@ struct AuthView: View {
                         Text(errorMessage)
                             .font(Typography.secondary)
                             .foregroundStyle(Theme.error)
-                            .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    PrimaryButton(title: isSignUp ? "Sign Up" : "Sign In", isBusy: isBusy) {
+                    PrimaryButton(title: isSignUp ? "Sign up" : "Sign in", isBusy: isBusy) {
                         Task { await submit() }
                     }
-                    .padding(.top, 20)
+                    .padding(.top, 12)
 
                     LinkButton(title: isSignUp
-                               ? "Already have an account? Sign In"
-                               : "Don't have an account? Sign Up") {
+                               ? "Already have an account? Sign in"
+                               : "Don't have an account? Sign up") {
                         isSignUp.toggle()
                         errorMessage = nil
                     }
@@ -68,9 +58,10 @@ struct AuthView: View {
                 Spacer(minLength: 40)
             }
             .padding(.horizontal, Theme.screenPadding)
+            .padding(.top, 8)
         }
         .scrollDismissesKeyboard(.interactively)
-        .appBackground(gradient: true)
+        .appBackground()
     }
 
     private func field(
@@ -101,11 +92,12 @@ struct AuthView: View {
             .foregroundStyle(Theme.text)
             .focused($focused, equals: field)
             .accessibilityIdentifier(field == .email ? "authEmail" : "authPassword")
-            .padding(16)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
             .background(RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.card))
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.buttonRadius)
-                    .strokeBorder(Theme.hairline, lineWidth: 1)
+                    .strokeBorder(focused == field ? Theme.primary.opacity(0.6) : Theme.hairlineStrong, lineWidth: 1)
             )
             .disabled(isBusy)
         }

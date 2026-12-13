@@ -22,13 +22,15 @@ struct ProfileView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
-                CelestialHeader(subtitle: "Your account")
-                identity
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 16) {
+                    PageHeader(title: "Profile")
+                    identity
+                }
 
                 section("Subscription") {
-                    row(icon: "creditcard.fill",
-                        title: account?.subscribed == true ? "Manage Subscription" : "Upgrade",
+                    row(icon: "creditcard",
+                        title: account?.subscribed == true ? "Manage subscription" : "Upgrade to Destiny Pass",
                         subtitle: planLabel) {
                         if account?.subscribed == true {
                             openURL(URL(string: "https://apps.apple.com/account/subscriptions")!)
@@ -36,31 +38,36 @@ struct ProfileView: View {
                             appState.showPaywall = true
                         }
                     }
-                    row(icon: "arrow.clockwise", title: "Restore Purchases", subtitle: "Already subscribed?") {
+                    RowDivider()
+                    row(icon: "arrow.clockwise", title: "Restore purchases", subtitle: "Already subscribed?") {
                         Task { await restore() }
                     }
                 }
 
                 section("Settings") {
-                    row(icon: "waveform", title: "Reading Voice", subtitle: "\(selectedVoice.name) · Destiny Pass") {
+                    row(icon: "waveform", title: "Reading voice", subtitle: "\(selectedVoice.name) · Destiny Pass") {
                         showVoiceSettings = true
                     }.accessibilityIdentifier("readingVoiceSettings")
-                    row(icon: "lock.shield.fill", title: "Your Privacy", subtitle: "How we handle your photo") {
+                    RowDivider()
+                    row(icon: "lock", title: "Your privacy", subtitle: "How we handle your photo") {
                         appState.navigate(.privacyExplainer)
                     }
-                    row(icon: "doc.text.fill", title: "Privacy Policy", subtitle: "The full policy") {
+                    RowDivider()
+                    row(icon: "doc.text", title: "Privacy policy", subtitle: "The full policy") {
                         openURL(URL(string: "https://destiny-lines-api.dry-base-037d.workers.dev/privacy")!)
                     }
-                    row(icon: "doc.plaintext.fill", title: "Terms of Service", subtitle: "What you agreed to") {
+                    RowDivider()
+                    row(icon: "doc.plaintext", title: "Terms of service", subtitle: "What you agreed to") {
                         openURL(URL(string: "https://destiny-lines-api.dry-base-037d.workers.dev/terms")!)
                     }
-                    row(icon: "questionmark.circle.fill", title: "Beta Feedback", subtitle: "Send feedback through TestFlight") {
+                    RowDivider()
+                    row(icon: "bubble.left", title: "Beta feedback", subtitle: "Send feedback through TestFlight") {
                         openURL(URL(string: "itms-beta://")!)
                     }
                 }
 
                 VStack(spacing: 12) {
-                    OutlineButton(title: "Sign Out", isEnabled: !isWorking) {
+                    SecondaryButton(title: "Sign out", isEnabled: !isWorking) {
                         Task {
                             await APIClient.shared.signOut()
                             readingStore.removeAll()
@@ -72,28 +79,23 @@ struct ProfileView: View {
                     Button(role: .destructive) {
                         confirmDelete = true
                     } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "trash.fill")
-                            Text("Delete Account").font(Typography.button)
-                        }
-                        .foregroundStyle(Theme.error)
-                        .padding(.vertical, 14)
-                        .frame(maxWidth: .infinity)
+                        Text("Delete account").font(Typography.button)
+                            .foregroundStyle(Theme.error)
+                            .frame(maxWidth: .infinity, minHeight: 48)
                     }
                     .disabled(isWorking)
-                }
-                .padding(.top, 4)
 
-                Text("For entertainment purposes only.")
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.textSecondary)
+                    Text("For entertainment purposes only.")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.textMuted)
+                }
 
                 Spacer(minLength: 16) // clears the floating tab bar
             }
             .padding(.horizontal, Theme.screenPadding)
-            .padding(.top, 20)
+            .padding(.top, 24)
         }
-        .appBackground()
+        .debugScrollAnchor().appBackground()
         .task { await loadAccount() }
         .sheet(isPresented: $showVoiceSettings, onDismiss: { selectedVoice = VoicePreference.selected }) {
             VoiceSettingsView()
@@ -118,11 +120,7 @@ struct ProfileView: View {
     }
 
     private var identity: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "person.circle.fill")
-                .font(.system(size: 80))
-                .foregroundStyle(Theme.primary)
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 4) {
             Text(account?.email ?? "Your account")
                 .font(Typography.subtitle)
                 .foregroundStyle(Theme.text)
@@ -130,7 +128,7 @@ struct ProfileView: View {
                 .font(Typography.secondary)
                 .foregroundStyle(Theme.textSecondary)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var planLabel: String {
@@ -143,12 +141,13 @@ struct ProfileView: View {
         _ title: String,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(Typography.label)
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.leading, 4)
-            VStack(spacing: 10) { content() }
+                .accessibilityAddTraits(.isHeader)
+            RowGroup { content() }
         }
     }
 
@@ -159,28 +158,9 @@ struct ProfileView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            GlassCard(padding: 16) {
-                HStack(spacing: 14) {
-                    Image(systemName: icon)
-                        .font(.system(size: 20))
-                        .foregroundStyle(Theme.primary)
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title)
-                            .font(Typography.body)
-                            .foregroundStyle(Theme.text)
-                        Text(subtitle)
-                            .font(Typography.caption)
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-            }
+            ListRow(icon: icon, title: title, detail: subtitle)
         }
-        .buttonStyle(PressableButtonStyle())
+        .buttonStyle(RowButtonStyle())
         .accessibilityElement(children: .combine)
     }
 

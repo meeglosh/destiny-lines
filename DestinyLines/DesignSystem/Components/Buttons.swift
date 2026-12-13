@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `buttonStyles.primary` — lime fill, dark label, 12pt radius, 16/32 padding.
+/// The one gold action on a screen: solid brass, dark label, soft top highlight.
 struct PrimaryButton: View {
     let title: String
     var isEnabled = true
@@ -11,74 +11,70 @@ struct PrimaryButton: View {
         Button(action: action) {
             ZStack {
                 if isBusy {
-                    ProgressView().tint(Theme.background)
+                    ProgressView().tint(Theme.onPrimary)
                 } else {
                     Text(title).font(Typography.button)
                 }
             }
-            .foregroundStyle(Theme.background)
-            .padding(.vertical, 16)
-            .padding(.horizontal, 32)
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.goldGradient))
+            .foregroundStyle(Theme.onPrimary)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.primary))
+            .overlay(alignment: .top) {
+                RoundedRectangle(cornerRadius: Theme.buttonRadius)
+                    .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
+                    .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .center))
+            }
         }
         .buttonStyle(PressableButtonStyle())
         .disabled(!isEnabled || isBusy)
-        .opacity(isEnabled ? 1 : 0.5)
+        .opacity(isEnabled ? 1 : 0.45)
         // While busy the label is replaced by a spinner, so without this VoiceOver has
         // nothing to announce.
         .accessibilityLabel(isBusy ? "Working" : title)
     }
 }
 
-/// `buttonStyles.secondary` — purple fill.
+/// A quiet alternative action: raised surface, hairline, primary text.
 struct SecondaryButton: View {
     let title: String
+    var icon: String? = nil
     var isEnabled = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(Typography.button)
-                .foregroundStyle(Theme.text)
-                .padding(.vertical, 16)
-                .padding(.horizontal, 32)
-                .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.secondary))
+            SecondaryButtonLabel(title: title, icon: icon)
         }
         .buttonStyle(PressableButtonStyle())
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.5)
+        .opacity(isEnabled ? 1 : 0.45)
     }
 }
 
-/// `buttonStyles.outline` — transparent with a 2pt lime border and lime label.
-struct OutlineButton: View {
+/// The secondary button's face, for controls like `PhotosPicker` and `ShareLink` that
+/// supply their own action.
+struct SecondaryButtonLabel: View {
     let title: String
-    var isEnabled = true
-    let action: () -> Void
+    var icon: String? = nil
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(Typography.button)
-                .foregroundStyle(Theme.primary)
-                .padding(.vertical, 14)
-                .padding(.horizontal, 32)
-                .frame(maxWidth: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.buttonRadius)
-                        .strokeBorder(Theme.primary, lineWidth: 2)
-                )
+        HStack(spacing: 8) {
+            if let icon { Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Theme.textSecondary) }
+            Text(title).font(Typography.button)
         }
-        .buttonStyle(PressableButtonStyle())
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.5)
+        .foregroundStyle(Theme.text)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background(RoundedRectangle(cornerRadius: Theme.buttonRadius).fill(Theme.raised))
+        .overlay(RoundedRectangle(cornerRadius: Theme.buttonRadius).strokeBorder(Theme.hairlineStrong, lineWidth: 1))
     }
 }
 
-/// A plain text link in lime, as used for "Don't have an account? Sign Up".
+/// Kept for call sites that want a bordered secondary; it is the secondary button.
+typealias OutlineButton = SecondaryButton
+
+/// A plain text link in gold.
 struct LinkButton: View {
     let title: String
     let action: () -> Void
@@ -98,7 +94,7 @@ struct LinkButton: View {
 struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(Theme.ease, value: configuration.isPressed)
     }
 }

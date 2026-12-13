@@ -21,62 +21,58 @@ struct ScannerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 4) {
                 Button { dismiss() } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Close scanner").disabled(busy)
-                Text("Palm Scanner").font(Typography.titleSmall)
+                Text("Scan your palm").font(Typography.subtitle)
                 Spacer()
                 Button { tips = true } label: { Image(systemName: "questionmark.circle").frame(width: 44, height: 44) }.accessibilityLabel("Photo tips")
             }.padding(.horizontal, 12)
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 24) {
                     if !busy {
-                        Picker("Hand to photograph", selection: $hand) {
-                            Text("Left hand").tag("Left")
-                            Text("Right hand").tag("Right")
-                        }.pickerStyle(.segmented).disabled(busy)
-                        Text("Position your **\(hand.lowercased()) palm** flat in the photo. Keep your fingers gently spread under soft light.")
-                            .font(Typography.body).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
-                    }
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 32).fill(Theme.subtleGradient)
                         VStack(spacing: 12) {
-                            PalmProcessingArtwork(isActive: busy).frame(height: 285)
-                            CelestialBadge(title: busy ? (processing ? "READING YOUR PALM" : "PREPARING YOUR PHOTO") : "YOUR PALM, YOUR PERSPECTIVE", icon: "hand.raised")
-                            if busy {
-                                Button {
-                                    soundMuted.toggle()
-                                } label: {
-                                    Label(soundMuted ? "Sound off" : "Sound on", systemImage: soundMuted ? "speaker.slash" : "speaker.wave.2")
-                                        .font(Typography.caption).padding(10)
-                                }
-                                .accessibilityLabel(soundMuted ? "Unmute scan sound" : "Mute scan sound")
-                                .accessibilityIdentifier("scanSoundToggle")
-                                ProgressView().tint(Theme.primary)
-                                Text(processing ? "Creating your reading…" : "Preparing your photo…").font(Typography.label).accessibilityIdentifier("processingStatus")
-                                Text("This can take a minute. Keep the app open.").font(Typography.caption).foregroundStyle(Theme.textSecondary)
-                            } else {
-                                Text("Use the camera or choose a palm photo.").font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                            StrokeSelector(options: [("Left", "Left hand"), ("Right", "Right hand")], selection: $hand)
+                            Text("Position your **\(hand.lowercased()) palm** flat in the photo. Keep your fingers gently spread under soft light.")
+                                .font(Typography.secondary).lineSpacing(Typography.secondaryLineSpacing)
+                                .foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                        }
+                    }
+                    VStack(spacing: 12) {
+                        PalmProcessingArtwork(isActive: busy).frame(height: 300)
+                        if busy {
+                            Text(processing ? "Creating your reading…" : "Preparing your photo…").font(Typography.subtitle).accessibilityIdentifier("processingStatus")
+                            Text("This can take a minute. Keep the app open.").font(Typography.secondary).foregroundStyle(Theme.textSecondary)
+                            Button {
+                                soundMuted.toggle()
+                            } label: {
+                                Label(soundMuted ? "Sound off" : "Sound on", systemImage: soundMuted ? "speaker.slash" : "speaker.wave.2")
+                                    .font(Typography.caption).foregroundStyle(Theme.textMuted)
+                                    .frame(minHeight: 44).padding(.horizontal, 12)
                             }
-                        }.padding(.vertical, 24)
+                            .accessibilityLabel(soundMuted ? "Unmute scan sound" : "Mute scan sound")
+                            .accessibilityIdentifier("scanSoundToggle")
+                        }
                     }
                     if let error {
                         Text(error).font(Typography.secondary).foregroundStyle(Theme.error).multilineTextAlignment(.center).accessibilityLabel("Photo error: \(error)").accessibilityIdentifier("scannerError")
                     }
                     if !busy {
-                        PrimaryButton(title: "Take Photo", isEnabled: !busy, isBusy: busy) { Task { await openCamera() } }
-                        PhotosPicker(selection: $pickerItem, matching: .images) {
-                            Label("Import Palm Photo", systemImage: "photo.on.rectangle").font(Typography.button)
-                                .frame(maxWidth: .infinity).padding(16)
-                                .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
-                        }.disabled(busy)
+                        VStack(spacing: 12) {
+                            PrimaryButton(title: "Take photo", isEnabled: !busy, isBusy: busy) { Task { await openCamera() } }
+                            PhotosPicker(selection: $pickerItem, matching: .images) {
+                                SecondaryButtonLabel(title: "Choose from photos", icon: "photo.on.rectangle")
+                            }.buttonStyle(PressableButtonStyle()).disabled(busy)
+                        }
                     }
-                    Label("Your photo is sent to OpenAI for analysis and deleted from our storage after processing.", systemImage: "lock.shield")
-                        .font(Typography.caption).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
-                    Text("For entertainment and reflection only.").font(Typography.caption).foregroundStyle(Theme.textSecondary)
-                }.padding(20)
+                    VStack(spacing: 8) {
+                        Label("Your photo is sent to OpenAI for analysis and deleted from our storage after processing.", systemImage: "lock")
+                            .font(Typography.caption).foregroundStyle(Theme.textMuted).multilineTextAlignment(.center)
+                        Text("For entertainment and reflection only.").font(Typography.caption).foregroundStyle(Theme.textMuted)
+                    }
+                }.padding(Theme.screenPadding)
             }
         }
-        .foregroundStyle(Theme.text).appBackground(gradient: true)
+        .foregroundStyle(Theme.text).appBackground()
         .interactiveDismissDisabled(busy)
         .task(id: busy && !soundMuted && scenePhase == .active) {
             scanSound.setPlaying(busy && !soundMuted && scenePhase == .active)

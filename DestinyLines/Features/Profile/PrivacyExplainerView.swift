@@ -11,31 +11,20 @@ struct PrivacyExplainerView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
-                VStack(spacing: 8) {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 56))
-                        .foregroundStyle(Theme.primary)
-                        .accessibilityHidden(true)
-                    Text("Your Privacy")
-                        .font(Typography.title)
-                        .foregroundStyle(Theme.text)
-                    Text("How we handle your photo")
-                        .font(Typography.secondary)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 4)
+            VStack(spacing: 12) {
+                PageHeader(title: "Your privacy", detail: "How we handle your photo")
+                    .padding(.top, 40)
+                    .padding(.bottom, 12)
 
                 point(icon: "timer",
                       title: "Your photo is removed after processing",
                       body: "We delete your temporary palm photo after analysis completes, including handled errors. If an upload or request is interrupted, a temporary copy can remain until storage cleanup. The app does not save your palm photo to its own storage.")
 
-                point(icon: "eye.slash.fill",
+                point(icon: "eye.slash",
                       title: "No location, no identity",
                       body: "Before upload, the photo is re-encoded so it carries no location data, no device details, and no timestamps.")
 
-                point(icon: "arrow.up.forward.app.fill",
+                point(icon: "arrow.up.forward.app",
                       title: "One trusted analyst",
                       body: "To create your reading, the photo is sent to OpenAI, the AI service that studies the lines. OpenAI may keep it briefly for safety monitoring (up to 30 days), and it is not used to train their models. Storage during upload is handled by Cloudflare.")
 
@@ -58,7 +47,7 @@ struct PrivacyExplainerView: View {
             .padding(.horizontal, Theme.screenPadding)
             .padding(.top, 20)
         }
-        .appBackground()
+        .debugScrollAnchor().appBackground()
         .navigationBarBackButtonHidden()
         .overlay(alignment: .topLeading) {
             Button {
@@ -76,21 +65,23 @@ struct PrivacyExplainerView: View {
     }
 
     private func point(icon: String, title: String, body: String) -> some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    Image(systemName: icon)
-                        .font(.system(size: 20))
-                        .foregroundStyle(Theme.primary)
+        AppCard {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 17))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 24, height: 22)
+                VStack(alignment: .leading, spacing: 8) {
                     Text(title)
                         .font(Typography.subtitle)
                         .foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(body)
+                        .font(Typography.secondary)
+                        .lineSpacing(Typography.secondaryLineSpacing)
+                        .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(body)
-                    .font(Typography.body)
-                    .lineSpacing(Typography.bodyLineSpacing)
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

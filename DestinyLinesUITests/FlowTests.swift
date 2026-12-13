@@ -14,8 +14,8 @@ final class FlowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["processingStatus"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["processingStatus"].label, "Creating your reading…")
-        XCTAssertFalse(app.buttons["Take Photo"].exists)
-        XCTAssertFalse(app.buttons["Import Palm Photo"].exists)
+        XCTAssertFalse(app.buttons["Take photo"].exists)
+        XCTAssertFalse(app.buttons["Choose from photos"].exists)
         XCTAssertFalse(app.buttons["Close scanner"].isEnabled)
     }
 
@@ -58,7 +58,7 @@ final class FlowTests: XCTestCase {
 
     func testWelcomeReachesConsent() {
         let app = launch("intro")
-        let begin = app.buttons["Begin Your Journey"]
+        let begin = app.buttons["Get started"]
         if !begin.isHittable { app.swipeUp() }
         XCTAssertTrue(begin.waitForExistence(timeout: 5))
         begin.tap()
@@ -77,10 +77,10 @@ final class FlowTests: XCTestCase {
     func testAuthValidationAndModeSwitch() {
         let app = launch("auth")
         XCTAssertTrue(app.textFields["authEmail"].waitForExistence(timeout: 5))
-        app.buttons["Sign In"].tap()
+        app.buttons["Sign in"].tap()
         XCTAssertTrue(app.staticTexts["Please enter email and password"].exists)
-        app.buttons["Don't have an account? Sign Up"].tap()
-        XCTAssertTrue(app.staticTexts["Create Account"].exists)
+        app.buttons["Don't have an account? Sign up"].tap()
+        XCTAssertTrue(app.staticTexts["Create an account"].exists)
     }
     func testEveryTabAndScannerCanBeReached() {
         let app = launch("home")
@@ -90,34 +90,34 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Your account"].waitForExistence(timeout: 5))
         app.buttons["Home"].tap()
         app.buttons["Scan palm"].tap()
-        XCTAssertTrue(app.staticTexts["Palm Scanner"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Take Photo"].exists)
-        XCTAssertTrue(app.buttons["Import Palm Photo"].exists)
+        XCTAssertTrue(app.staticTexts["Scan your palm"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Take photo"].exists)
+        XCTAssertTrue(app.buttons["Choose from photos"].exists)
         app.buttons["Close scanner"].tap()
         XCTAssertTrue(app.buttons["Journal"].waitForExistence(timeout: 5))
     }
     func testScannerOpensCameraOrOffersFallback() {
         let app = launch("scanner")
         app.swipeUp()
-        app.buttons["Take Photo"].tap()
+        app.buttons["Take photo"].tap()
         if app.buttons["PhotoCapture"].waitForExistence(timeout: 5) {
             app.buttons["DismissImagePickerButton"].tap()
         } else {
             XCTAssertTrue(app.staticTexts["scannerError"].waitForExistence(timeout: 5))
         }
-        XCTAssertTrue(app.buttons["Import Palm Photo"].isEnabled)
+        XCTAssertTrue(app.buttons["Choose from photos"].isEnabled)
     }
     func testJournalOpensReadingAndChangesSelectedLine() {
         let app = launch("history")
         let row = app.buttons.containing(.staticText, identifier: "A palm of rare warmth and steady purpose.").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
-        XCTAssertTrue(app.staticTexts["Overall Reading"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Overall reading"].waitForExistence(timeout: 5))
         app.swipeUp()
-        let life = app.segmentedControls.buttons["Life"]
+        let life = app.buttons["Life"]
         XCTAssertTrue(life.waitForExistence(timeout: 5))
         XCTAssertTrue(life.isSelected, "Readings should open on the first segment, Life.")
-        let head = app.segmentedControls.buttons["Head"]
+        let head = app.buttons["Head"]
         XCTAssertTrue(head.waitForExistence(timeout: 5))
         head.tap()
         XCTAssertTrue(head.isSelected)
@@ -125,14 +125,14 @@ final class FlowTests: XCTestCase {
     }
     func testEmptyJournalStartsScanner() {
         let app = launch("history-empty")
-        app.buttons["Start a Reading"].tap()
-        XCTAssertTrue(app.staticTexts["Palm Scanner"].waitForExistence(timeout: 5))
+        app.buttons["Start a reading"].tap()
+        XCTAssertTrue(app.staticTexts["Scan your palm"].waitForExistence(timeout: 5))
     }
     func testPaywallCanBeClosedAndRestored() {
         let app = launch("paywall")
         XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
         for _ in 0..<3 { app.swipeUp() }
-        XCTAssertTrue(app.buttons["Restore Purchases"].exists)
+        XCTAssertTrue(app.buttons["Restore purchases"].exists)
         app.buttons["Close"].tap()
         XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 5))
     }
@@ -156,7 +156,7 @@ final class FlowTests: XCTestCase {
 
     func testPrivacyExplainsProcessing() {
         let app = launch("profile")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Your Privacy")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Your privacy")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Your photo is removed after processing"].waitForExistence(timeout: 5))
         app.swipeUp()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "OpenAI")).firstMatch.exists)
@@ -164,7 +164,7 @@ final class FlowTests: XCTestCase {
     func testAccountDeletionRequiresConfirmation() {
         let app = launch("profile")
         app.swipeUp()
-        app.buttons["Delete Account"].tap()
+        app.buttons["Delete account"].tap()
         XCTAssertTrue(app.alerts["Delete your account?"].waitForExistence(timeout: 5))
         app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Profile"].exists)
@@ -173,7 +173,7 @@ final class FlowTests: XCTestCase {
         let app = launch("auth")
         let email = "native-rebuild-" + UUID().uuidString.lowercased() + "@example.com"
         let password = "NativeTest-" + UUID().uuidString
-        app.buttons["Don't have an account? Sign Up"].tap()
+        app.buttons["Don't have an account? Sign up"].tap()
         let emailField = app.textFields["authEmail"]
         emailField.tap(); emailField.typeText(email)
         let passwordField = app.secureTextFields["authPassword"]
@@ -187,22 +187,25 @@ final class FlowTests: XCTestCase {
         passwordField.typeText(password)
         app.swipeUp()
         XCTAssertEqual(emailField.value as? String, email)
-        app.buttons["Sign Up"].tap()
+        app.buttons["Sign up"].tap()
         XCTAssertTrue(app.buttons["Profile"].waitForExistence(timeout: 30))
         app.buttons["Profile"].tap()
         XCTAssertTrue(app.staticTexts[email].waitForExistence(timeout: 15))
         app.swipeUp()
-        app.buttons["Sign Out"].tap()
+        app.buttons["Sign out"].tap()
         XCTAssertTrue(app.textFields["authEmail"].waitForExistence(timeout: 10))
         app.textFields["authEmail"].tap(); app.textFields["authEmail"].typeText(email)
         app.secureTextFields["authPassword"].tap(); app.secureTextFields["authPassword"].typeText(password)
         app.swipeUp()
         XCTAssertEqual(app.textFields["authEmail"].value as? String, email)
-        app.buttons["Sign In"].tap()
+        app.buttons["Sign in"].tap()
         XCTAssertTrue(app.buttons["Profile"].waitForExistence(timeout: 30))
         app.buttons["Profile"].tap()
+        XCTAssertTrue(app.staticTexts[email].waitForExistence(timeout: 15))
         app.swipeUp()
-        app.buttons["Delete Account"].tap()
+        let delete = app.buttons["Delete account"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        delete.tap()
         let confirmation = app.alerts["Delete your account?"]
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         confirmation.buttons["Delete"].press(forDuration: 0.2)

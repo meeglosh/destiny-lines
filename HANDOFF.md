@@ -1,3 +1,34 @@
+# December 13: Unslop pass (branch `feature/unslop`, not released)
+
+At the owner's request, ran heydamir/unslop (the most-starred unslop skill on GitHub, ~29.5k
+stars) as a full pass over every screen, keeping the existing art and fonts. Branched from
+`codex/stitch-native-rebuild` (build 14). Not merged, not pushed, no TestFlight build.
+
+Direction: a palm reader's table at night. Warm near-black neutral ramp (no purple), a single
+brass accent (`0xE9C46A`), Playfair Display at regular weight for headlines only, Plus Jakarta
+Sans for everything else, sentence case throughout, no sparkles or pill badges. The cut-out
+gold hand (`CelestialPalm`) appears at most once per screen. The nebula hero
+(`CelestialHero`) is no longer shown. The signature is a short gold "palm line" stroke
+(`PalmStroke`) marking the active tab and the selected line or hand; the selected palm
+line is drawn in lamplight over a dark groove on the hand.
+
+New shared pieces in `DesignSystem/Components`: `Wordmark`, `PageHeader`, `PalmStroke`,
+`HandArtwork`, `StrokeSelector`, `SectionTitle`, `ListRow`, `RowGroup`, `RowDivider`,
+`RowButtonStyle`, `SecondaryButtonLabel`, and a DEBUG-only `debugScrollAnchor()`
+(`DEBUG_SCROLL_ANCHOR=bottom|center`). Contrast ratios are recorded in `Theme.swift`.
+
+UI tests were updated for the sentence-case labels. Two failures remain, both
+also present on the base commit: camera picker dismissal and the StoreKit sheet. The live
+account test passed after a wait was added; a leftover test account from the failed
+first run was deleted. Two older `native-rebuild-*@example.com` accounts from
+2026-09-24 still exist in Neon and were left alone.
+
+Before/after screenshots: `screenshots/unslop/` (`before-after.png`).
+
+Readings were failing in production on December 11 (OpenAI `credit_balance_exhausted`). The
+owner moved the Worker to a new GAPCO-org key; a reading still failed afterwards and the
+cause is not yet known. Next step: watch `npx wrangler tail` while the owner tries a reading.
+
 # December 9: Redesigns abandoned, build 14 restores the pre-redesign app
 
 The owner tried two Nano Banana 3 (Gemini) redesigns, Ink & Almanac and Tarot Arcana,

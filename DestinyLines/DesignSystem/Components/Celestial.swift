@@ -1,29 +1,56 @@
 import SwiftUI
 
-struct CelestialHeader: View {
-    let subtitle: String
+/// The product name in the interface family beside the flat brass hand mark.
+struct Wordmark: View {
     var body: some View {
-        HStack(spacing: 10) {
-            Image("CelestialMark").resizable().scaledToFit().frame(width: 34, height: 34).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Destiny Lines").font(Typography.subtitle).foregroundStyle(Theme.text)
-                Text(subtitle.uppercased()).font(Typography.caption).tracking(1.4).foregroundStyle(Theme.highlight)
-            }
-            Spacer()
-            Image(systemName: "sparkles").foregroundStyle(Theme.primary).accessibilityHidden(true)
+        HStack(spacing: 8) {
+            Image("CelestialMark").resizable().scaledToFit().frame(width: 28, height: 28)
+                .accessibilityHidden(true)
+            Text("Destiny Lines").font(Typography.subtitle).foregroundStyle(Theme.text)
         }
-        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
-struct CelestialBadge: View {
+/// A tab's page title: the place you are, in the headline face, with an optional line
+/// under it saying what the page holds.
+struct PageHeader: View {
     let title: String
-    var icon = "sparkles"
+    var detail: String? = nil
+
     var body: some View {
-        Label(title, systemImage: icon)
-            .font(Typography.caption).foregroundStyle(Theme.primary)
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(Capsule().fill(Theme.background.opacity(0.8)))
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(Typography.title).foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader)
+            if let detail {
+                Text(detail).font(Typography.secondary).foregroundStyle(Theme.textSecondary)
+                    .lineSpacing(Typography.secondaryLineSpacing)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The signature: a short gold stroke shaped like a palm line. It marks the active tab,
+/// the selected line and nothing else.
+struct PalmStroke: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.35),
+                              control: CGPoint(x: rect.midX, y: rect.minY - rect.height * 0.2))
+        }
+    }
+}
+
+/// The brass hand on its own, fading into the table at the wrist.
+struct HandArtwork: View {
+    var body: some View {
+        Image("CelestialPalm").resizable().scaledToFit()
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
+            .accessibilityHidden(true)
     }
 }
 
@@ -33,12 +60,13 @@ struct PalmMap: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Image("CelestialPalm").resizable().scaledToFit()
+                HandArtwork()
                 if let selected {
-                    palmLine(selected)
+                    let line = palmLine(selected)
                         .applying(CGAffineTransform(scaleX: geometry.size.width, y: geometry.size.height))
-                        .stroke(Theme.highlight, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .shadow(color: Theme.highlight, radius: 5)
+                    // A dark groove under a lamplit line, so it reads on brass.
+                    line.stroke(Theme.background.opacity(0.55), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    line.stroke(Theme.text, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 }
             }
         }
@@ -65,10 +93,30 @@ struct PalmMap: View {
     }
 }
 
-struct CelestialHero: View {
+/// A row of choices where the current one is marked by the palm stroke beneath it.
+struct StrokeSelector<Value: Hashable>: View {
+    let options: [(value: Value, label: String)]
+    @Binding var selection: Value
+
     var body: some View {
-        Image("CelestialHero").resizable().scaledToFit()
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .accessibilityHidden(true)
+        HStack(spacing: 0) {
+            ForEach(options, id: \.value) { option in
+                let isOn = option.value == selection
+                Button { withAnimation(Theme.ease) { selection = option.value } } label: {
+                    VStack(spacing: 6) {
+                        Text(option.label).font(Typography.label)
+                            .foregroundStyle(isOn ? Theme.text : Theme.textMuted)
+                        PalmStroke().stroke(Theme.primary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .frame(width: 28, height: 6)
+                            .opacity(isOn ? 1 : 0)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.label)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
     }
 }

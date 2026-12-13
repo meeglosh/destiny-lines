@@ -84,7 +84,7 @@ struct PalmLine: Codable, Hashable {
             case .life: return "hand.raised.fill"
             case .head: return "brain.head.profile"
             case .heart: return "heart.fill"
-            case .fate: return "sparkles"
+            case .fate: return "signpost.right"
             }
         }
     }

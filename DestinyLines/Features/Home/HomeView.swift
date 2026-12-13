@@ -9,87 +9,89 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                CelestialHeader(subtitle: "Your daily oracle")
+            VStack(alignment: .leading, spacing: 32) {
+                Wordmark()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
-                        .font(Typography.caption).tracking(1.3).foregroundStyle(Theme.highlight)
-                    Text("A little wonder.\nA new perspective.").font(Typography.title).foregroundStyle(Theme.text)
-                    Text("Discover the stories held in your hands.").font(Typography.secondary).foregroundStyle(Theme.textSecondary)
+                    Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                        .font(Typography.secondary).foregroundStyle(Theme.textMuted)
+                    Text("Read the lines of your palm").font(Typography.title)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 allowance
-                GlassCard {
-                    VStack(spacing: 16) {
-                        CelestialBadge(title: "AI PALM READING")
-                        Text("Your story, written\nin your palm").font(Typography.title).multilineTextAlignment(.center)
-                        PalmMap().frame(height: 230)
-                        PrimaryButton(title: "Scan Your Palm") { appState.showScanner = true }
-                        Text("Hold your palm flat · Natural light recommended")
-                            .font(Typography.caption).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                AppCard(padding: 24) {
+                    VStack(spacing: 20) {
+                        PalmMap(selected: selectedLine).frame(height: 240)
+                        StrokeSelector(options: PalmLine.Kind.allCases.map { ($0, $0.rawValue.capitalized) },
+                                       selection: $selectedLine)
+                        Text(lineDescription)
+                            .font(Typography.secondary).foregroundStyle(Theme.textSecondary)
+                            .lineSpacing(Typography.secondaryLineSpacing)
+                            .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
+                        VStack(spacing: 12) {
+                            PrimaryButton(title: "Scan your palm") { appState.showScanner = true }
+                            Text("Hold your palm flat in natural light")
+                                .font(Typography.caption).foregroundStyle(Theme.textMuted)
+                        }
                     }.frame(maxWidth: .infinity)
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("The language of your lines").font(Typography.titleSmall)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(PalmLine.Kind.allCases) { kind in
-                                Button { selectedLine = kind } label: {
-                                    Text(kind.rawValue.capitalized + " Line").font(Typography.caption)
-                                        .padding(.horizontal, 14).padding(.vertical, 12)
-                                        .background(Capsule().fill(selectedLine == kind ? Theme.secondary : Theme.card))
-                                }.buttonStyle(.plain).accessibilityAddTraits(selectedLine == kind ? .isSelected : [])
+                    SectionTitle(title: "Latest reading", trailing: ("See all", { appState.tab = .history }))
+                    if let reading = readings.readings.first {
+                        Button { appState.navigate(.readingResult(reading)) } label: {
+                            AppCard {
+                                HStack(alignment: .top, spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text(reading.createdAt.formatted(date: .abbreviated, time: .omitted))
+                                            .font(Typography.caption).foregroundStyle(Theme.textMuted)
+                                        Text(reading.content.summary).font(Typography.body).lineLimit(3)
+                                            .multilineTextAlignment(.leading)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(Theme.textMuted).padding(.top, 2)
+                                }
                             }
-                        }
+                        }.buttonStyle(PressableButtonStyle())
+                    } else {
+                        Text("Your first reading starts your journal.")
+                            .font(Typography.secondary).foregroundStyle(Theme.textSecondary)
                     }
-                    Text(lineDescription).font(Typography.secondary).foregroundStyle(Theme.textSecondary).lineSpacing(4)
                 }
-                HStack {
-                    Text("Recent revelations").font(Typography.titleSmall)
-                    Spacer()
-                    Button("View journal") { appState.tab = .history }.font(Typography.caption).foregroundStyle(Theme.highlight)
-                }
-                if let reading = readings.readings.first {
-                    Button { appState.navigate(.readingResult(reading)) } label: {
-                        GlassCard {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text(reading.createdAt.formatted(date: .abbreviated, time: .omitted)).font(Typography.caption).foregroundStyle(Theme.highlight)
-                                Text(reading.content.summary).font(Typography.body).lineLimit(3)
-                                Label("Open reading", systemImage: "arrow.up.right").font(Typography.caption).foregroundStyle(Theme.primary)
-                            }
-                        }
-                    }.buttonStyle(.plain)
-                } else {
-                    Text("Your first reading begins a journal that is uniquely yours.")
-                        .font(Typography.secondary).foregroundStyle(Theme.textSecondary)
-                }
-                Text("A moment of reflection, for entertainment. Your future is yours to shape.")
-                    .font(Typography.subtitle).italic().multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+                Text("For entertainment. Your future is yours to shape.")
+                    .font(Typography.caption).foregroundStyle(Theme.textMuted)
+                    .frame(maxWidth: .infinity)
             }.padding(Theme.screenPadding)
         }
-        .foregroundStyle(Theme.text).appBackground()
+        .foregroundStyle(Theme.text).debugScrollAnchor().appBackground()
         .task { await refresh() }.refreshable { await refresh() }
     }
     @ViewBuilder private var allowance: some View {
-        GlassCard(padding: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: "sparkles").foregroundStyle(Theme.primary)
-                VStack(alignment: .leading, spacing: 5) {
-                    if let account {
-                        Text(account.subscribed ? "Destiny Pass is active" : "\(account.freeReadingsRemaining) complimentary readings left").font(Typography.label)
-                        Text(account.subscribed ? "Explore your full reading" : "Go deeper with Destiny Pass").font(Typography.caption).foregroundStyle(Theme.textSecondary)
-                    } else if accountError {
-                        Button("Reconnect to see your readings") { Task { await refresh() } }.font(Typography.label)
-                    } else {
-                        ProgressView("Loading your account").font(Typography.caption)
+        Button {
+            if accountError { Task { await refresh() } } else { appState.showPaywall = true }
+        } label: {
+            AppCard(padding: 16) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let account {
+                            Text(account.subscribed ? "Destiny Pass is active" : "\(account.freeReadingsRemaining) free \(account.freeReadingsRemaining == 1 ? "reading" : "readings") left")
+                                .font(Typography.label)
+                            Text(account.subscribed ? "In-depth readings and narration" : "Destiny Pass adds in-depth readings")
+                                .font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                        } else if accountError {
+                            Text("Reconnect to see your readings").font(Typography.label)
+                            Text("Tap to try again").font(Typography.caption).foregroundStyle(Theme.textSecondary)
+                        } else {
+                            ProgressView("Loading your account").font(Typography.caption).tint(Theme.textSecondary)
+                        }
                     }
+                    Spacer(minLength: 0)
+                    Image(systemName: accountError ? "arrow.clockwise" : "chevron.right")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.textMuted)
                 }
-                Spacer(minLength: 0)
-                Button { appState.showPaywall = true } label: {
-                    Image(systemName: "star.circle").font(.title2).frame(width: 44, height: 44)
-                }.accessibilityLabel("Destiny Pass")
             }
         }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityHint(accountError ? "Reconnects your account" : "Opens Destiny Pass")
     }
     private var lineDescription: String {
         switch selectedLine {
